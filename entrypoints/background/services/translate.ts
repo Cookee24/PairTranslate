@@ -26,7 +26,11 @@ import {
 	normalizeInput,
 } from "~/utils/prompt/dsl";
 import type { PromptId } from "~/utils/prompt/id";
-import type { TranslateOptions, TranslateService } from "~/utils/rpc";
+import type {
+	TranslateOptions,
+	TranslateService,
+	TranslateUsage,
+} from "~/utils/rpc";
 import type { ServiceSettings } from "~/utils/settings";
 import { getSettings, listenSettings } from "~/utils/settings/helper";
 import { createLRUStorage } from "~/utils/storage";
@@ -380,7 +384,12 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		srcLang: string,
 		dstLang: string,
 		signal?: AbortSignal,
-	): Promise<{ result: unknown; tokens: number; reasoning?: string }> => {
+	): Promise<{
+		result: unknown;
+		tokens: number;
+		reasoning?: string;
+		usage?: TranslateUsage;
+	}> => {
 		const client = ensureLLMClient(modelId, service);
 		const promptCtx = buildPromptContext(ctx, textPayload, srcLang, dstLang);
 		const messages = buildMessages(def, promptCtx);
@@ -440,6 +449,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			result: output,
 			tokens: response.usage?.totalTokens ?? response.usage?.promptTokens ?? 0,
 			reasoning: appendReasoningContent(undefined, response.reasoning),
+			usage: response.usage,
 		};
 	};
 
@@ -605,6 +615,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 						value: {
 							output: cachedValue,
 							reasoning: undefined,
+							cached: true,
 						},
 						completionTokens: 0,
 					};
@@ -620,7 +631,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 					type: "full",
 				});
 				return {
-					value: cached,
+					value: { ...cached, cached: true },
 					completionTokens: 0,
 				};
 			}
@@ -637,6 +648,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		let translationResult: unknown;
 		let completionTokens = 0;
 		let reasoning: string | undefined;
+		let usage: TranslateUsage | undefined;
 
 		if (service.type === "traditional") {
 			const texts = toTextArray(
@@ -676,6 +688,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			translationResult = llmResult.result;
 			completionTokens = llmResult.tokens;
 			reasoning = llmResult.reasoning;
+			usage = llmResult.usage;
 		}
 
 		let finalValue = translationResult;
@@ -733,6 +746,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			value: {
 				output: finalValue,
 				reasoning,
+				usage,
 			},
 			completionTokens,
 		};

@@ -34,6 +34,8 @@ export interface EndResponse {
 		promptTokens: number;
 		completionTokens: number;
 		totalTokens: number;
+		/** Cost in USD, when the provider reports it (OpenRouter does). */
+		cost?: number;
 	};
 	/** Optional reasoning or thinking traces returned by the provider. */
 	reasoning?: string;

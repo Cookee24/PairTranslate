@@ -24,6 +24,15 @@ export interface TranslateService extends RpcService {
 	clearCache(): Promise<void>;
 }
 
+/** Token usage of one translate call, as reported by the LLM provider. */
+export interface TranslateUsage {
+	promptTokens: number;
+	completionTokens: number;
+	totalTokens: number;
+	/** USD, when the provider reports it. */
+	cost?: number;
+}
+
 export interface TranslateOptions {
 	modelId: string;
 	promptId: PromptId;

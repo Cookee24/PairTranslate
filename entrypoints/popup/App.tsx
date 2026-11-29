@@ -1,5 +1,6 @@
 import { HashRouter, Route, useLocation, useNavigate } from "@solidjs/router";
 import {
+	BookOpen,
 	Earth,
 	ExternalLink,
 	LayoutPanelLeft,
@@ -9,14 +10,16 @@ import {
 } from "lucide-solid";
 import type { JSX } from "solid-js";
 import { createEffect, createMemo, Match, Switch } from "solid-js";
-import { browser } from "#imports";
 import { getThemeClass } from "@/utils/theme";
 import { Button } from "~/components/Button";
 import { Loading } from "~/components/Loading";
 import { SettingsRecoveryBanner } from "~/components/SettingsRecoveryBanner";
 import { SettingsProvider, useSettings } from "~/hooks/settings";
 import { createTheme } from "~/hooks/theme";
+import { openEpubTranslator } from "~/utils/epub-page";
 import { t } from "~/utils/i18n";
+import { isAndroid } from "~/utils/isandroid";
+import { openOptionsPage } from "~/utils/options-page";
 import { openTranslatorPopup } from "~/utils/translator-window";
 import { getCurrentDomain } from "./get-current";
 import Overall from "./pages/Overall";
@@ -47,7 +50,7 @@ const Content = (props: { children?: JSX.Element }) => {
 				<SettingsRecoveryBanner />
 				{props.children}
 			</div>
-			<div class="flex gap-2">
+			<div class="flex flex-wrap gap-2">
 				<Button
 					class="btn-circle tooltip tooltip-right z-2"
 					size="sm"
@@ -58,7 +61,8 @@ const Content = (props: { children?: JSX.Element }) => {
 					{enabled() ? <Power size={16} /> : <PowerOff size={16} />}
 				</Button>
 				<Button
-					class="btn-circle mr-auto tooltip tooltip-right z-1"
+					class="btn-circle tooltip tooltip-right z-1"
+					classList={{ "mr-auto": isAndroid() }}
 					size="sm"
 					variant="ghost"
 					on:click={openTranslatorPopup}
@@ -66,6 +70,20 @@ const Content = (props: { children?: JSX.Element }) => {
 				>
 					<LayoutPanelLeft size={16} />
 				</Button>
+				{/* EPUB translation is a desktop feature. */}
+				{!isAndroid() && (
+					<Button
+						class="btn-circle mr-auto tooltip tooltip-right z-1"
+						size="sm"
+						variant="ghost"
+						on:click={() => {
+							void openEpubTranslator().then(() => window.close());
+						}}
+						data-tip={t("popup.navigation.openEpubTranslator")}
+					>
+						<BookOpen size={16} />
+					</Button>
+				)}
 				<Switch>
 					<Match when={location.pathname.includes("overall")}>
 						<Button variant="ghost" on:click={() => navigate("website")}>
@@ -80,10 +98,7 @@ const Content = (props: { children?: JSX.Element }) => {
 						</Button>
 					</Match>
 				</Switch>
-				<Button
-					variant="ghost"
-					on:click={() => browser.runtime.openOptionsPage()}
-				>
+				<Button variant="ghost" on:click={openOptionsPage}>
 					<ExternalLink size={16} />
 					{t("popup.navigation.openOptions")}
 				</Button>

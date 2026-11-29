@@ -15,6 +15,7 @@ import { createBatchTranslation } from "~/hooks/translation";
 import { useWebsiteRule } from "~/hooks/website-rule";
 import { DATA_TRANSLATION_TEXT } from "~/utils/constants";
 import { copyToClipboard } from "~/utils/copy";
+import { getTextDirection } from "~/utils/language";
 import { getMarkdownFromSection } from "~/utils/markdown";
 import { getPageContext } from "~/utils/page-context";
 import type { DOMSection } from "~/utils/parser/types";
@@ -26,9 +27,13 @@ const NEW_LINE_THRESHOLD = 10;
 
 type SectionTextPair = [DOMSection, string];
 
+export type SectionStatus = "loading" | "done" | "error";
+
 interface BatchProps {
 	sections: Set<DOMSection>;
 	onDelete?: (section: DOMSection) => void;
+	/** Called whenever a section's translation state changes. */
+	onStatus?: (section: DOMSection, status: SectionStatus) => void;
 }
 export const BatchInTextTranslation = (props: BatchProps) => {
 	const { settings } = useSettings();
@@ -130,7 +135,11 @@ export const BatchInTextTranslation = (props: BatchProps) => {
 	return (
 		<Index each={renderList()}>
 			{(sections) => (
-				<BatchRender sections={sections()} onDelete={props.onDelete} />
+				<BatchRender
+					sections={sections()}
+					onDelete={props.onDelete}
+					onStatus={props.onStatus}
+				/>
 			)}
 		</Index>
 	);
@@ -139,6 +148,7 @@ export const BatchInTextTranslation = (props: BatchProps) => {
 interface BatchRenderProps {
 	sections: SectionTextPair[];
 	onDelete?: (section: DOMSection) => void;
+	onStatus?: (section: DOMSection, status: SectionStatus) => void;
 }
 const BatchRender = (props: BatchRenderProps) => {
 	const { settings } = useSettings();
@@ -154,6 +164,19 @@ const BatchRender = (props: BatchRenderProps) => {
 		}),
 	});
 
+	createEffect(() => {
+		const onStatus = props.onStatus;
+		if (!onStatus) return;
+		getter().forEach((item, index) => {
+			const section = props.sections[index]?.[0];
+			if (!section) return;
+			onStatus(
+				section,
+				item.loading ? "loading" : item.error ? "error" : "done",
+			);
+		});
+	});
+
 	const hideOriginal = createMemo(
 		() =>
 			(websiteRule.translateMode ?? settings.translate.translationMode) ===
@@ -161,6 +184,9 @@ const BatchRender = (props: BatchRenderProps) => {
 	);
 	const showLanguageIcon = createMemo(
 		() => settings.translate.inTextTranslateIconEnabled ?? true,
+	);
+	const dir = createMemo(() =>
+		getTextDirection(websiteRule.targetLang || settings.translate.targetLang),
 	);
 
 	return (
@@ -173,6 +199,7 @@ const BatchRender = (props: BatchRenderProps) => {
 					section={props.sections[index()][0]}
 					hideOriginal={hideOriginal()}
 					showLanguageIcon={showLanguageIcon()}
+					dir={dir()}
 					onRetry={() => {
 						if (getter().every((i) => i.error)) {
 							retry();
@@ -194,6 +221,7 @@ interface TranslationRenderProps {
 	hideOriginal: boolean;
 	section: DOMSection;
 	showLanguageIcon: boolean;
+	dir: "rtl" | "ltr";
 	onRetry?: () => void;
 	onDelete?: () => void;
 }
@@ -230,6 +258,19 @@ const TranslationRender = (props: TranslationRenderProps) => {
 			((props.text || "").length > NEW_LINE_THRESHOLD ||
 				props.text?.includes("\n")),
 	);
+	// Text in a direction other than the page's paragraph needs its own block
+	// to align to its own side.
+	const parentDir = createMemo(() => {
+		const parent = props.section[0].parentElement;
+		return parent ? getComputedStyle(parent).direction : "ltr";
+	});
+	const block = createMemo(
+		() =>
+			!props.loading &&
+			!props.error &&
+			(swapLine() || props.hideOriginal) &&
+			props.dir !== parentDir(),
+	);
 	const leadingContent = createMemo(() => {
 		if (props.loading) return <NativeLoading />;
 		if (props.error) return <CircleX style={ERROR_ICON_STYLE} size="12px" />;
@@ -263,8 +304,10 @@ const TranslationRender = (props: TranslationRenderProps) => {
 			<TranslateNodePortal
 				section={props.section}
 				hideOriginal={props.hideOriginal && !props.loading && !props.error}
+				dir={props.dir}
+				block={block()}
 			>
-				{swapLine() && <br />}
+				{swapLine() && !block() && <br />}
 				<span
 					on:mouseenter={createTooltip}
 					on:touchend={createTooltip}

@@ -80,8 +80,11 @@ export const createModelQueue = (
 	};
 
 	const waitForTokens = (tokens: number) => {
-		const delay = bucket.msUntil(tokens);
-		if (tokenTimer || delay <= 0) return;
+		if (tokenTimer) return;
+		// The bucket refills continuously, so it can hold enough tokens again
+		// by now (delay 0). Still schedule a retry: nothing else would wake
+		// the queue until another task is enqueued or finishes.
+		const delay = Math.max(0, bucket.msUntil(tokens));
 		tokenTimer = setTimeout(
 			() => {
 				tokenTimer = undefined;

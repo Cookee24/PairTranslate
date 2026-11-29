@@ -17,7 +17,9 @@ import {
 import { t } from "~/utils/i18n";
 import type { PromptCtxExtra } from "~/utils/prompt/ctx";
 import type { PromptId, PromptOutput } from "~/utils/prompt/id";
+import type { TranslateUsage } from "~/utils/rpc";
 import { mightUseProgressIndicator } from "./progress-indicator";
+import { mightUseUsageReporter } from "./usage";
 
 type Pending = {
 	(): undefined;
@@ -41,18 +43,20 @@ type BatchReturn = readonly [
 	retry: (index?: number) => void,
 ];
 
-type TranslateUnaryPayload<T> =
-	| T
-	| {
-			output: T;
-			reasoning?: string;
-	  };
+type UnaryResponse<T> = {
+	output: T;
+	reasoning?: string;
+	usage?: TranslateUsage;
+	cached?: boolean;
+};
+
+type TranslateUnaryPayload<T> = T | UnaryResponse<T>;
 
 const normalizeUnaryResponse = <T>(
 	resp: TranslateUnaryPayload<T>,
-): { output: T; reasoning?: string } => {
+): UnaryResponse<T> => {
 	if (resp && typeof resp === "object" && "output" in resp) {
-		return resp as { output: T; reasoning?: string };
+		return resp as UnaryResponse<T>;
 	}
 	return {
 		output: resp as T,
@@ -101,6 +105,7 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 	const ctx = options.ctx || (() => ({}) as PromptCtxExtra<Id>);
 	const thinCache = options.thinCache ?? true;
 	const progressCtx = mightUseProgressIndicator();
+	const reportUsage = mightUseUsageReporter();
 
 	const [textResult, setTextResult] = createStore<(string | undefined)[]>([]);
 	const [error, setError] = createStore<(TranslateError | undefined)[]>([]);
@@ -168,6 +173,12 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 			)
 			.then((resp) => {
 				const normalized = normalizeUnaryResponse<(string | undefined)[]>(resp);
+				reportUsage?.({
+					modelId: modelId_,
+					texts,
+					usage: normalized.usage,
+					cached: Boolean(normalized.cached),
+				});
 				const translated = Array.isArray(normalized.output)
 					? normalized.output
 					: [normalized.output];
@@ -214,6 +225,12 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 			)
 			.then((resp) => {
 				const normalized = normalizeUnaryResponse<string | string[]>(resp);
+				reportUsage?.({
+					modelId: modelId_,
+					texts: [text_],
+					usage: normalized.usage,
+					cached: Boolean(normalized.cached),
+				});
 				const value = Array.isArray(normalized.output)
 					? normalized.output[0]
 					: normalized.output;
