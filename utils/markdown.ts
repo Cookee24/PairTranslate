@@ -71,9 +71,9 @@ type ElementHandler = (
 function* iterateMarkdown(node: Node): Generator<string, void, unknown> {
 	// 1. Handle Text Nodes
 	if (node.nodeType === Node.TEXT_NODE) {
-		const text = node.nodeValue?.trim() || "";
-
-		yield text.replace(/\s+/g, " ");
+		// Keep the space between words in different nodes ("a <b>b</b> c");
+		// block handlers trim their own edges.
+		yield (node.nodeValue || "").replace(/\s+/g, " ");
 	}
 	// 2. Handle Element Nodes
 	else if (node.nodeType === Node.ELEMENT_NODE) {
@@ -108,6 +108,40 @@ function* iterateChildren(
 const consumeAndTrim = (element: HTMLElement): string => {
 	return Array.from(iterateChildren(element)).join("").trim();
 };
+
+/**
+ * Wrap an inline element's content in Markdown markers, keeping whitespace
+ * at its edges outside them: `<b>big </b>` gives `**big** `.
+ */
+const wrapInline = (element: HTMLElement, open: string, close = open) => {
+	const content = Array.from(iterateChildren(element)).join("");
+	const text = content.trim();
+	if (!text) return content.replace(/\s+/g, " ");
+	const lead = /^\s/.test(content) ? " " : "";
+	const tail = /\s$/.test(content) ? " " : "";
+	return `${lead}${open}${text}${close}${tail}`;
+};
+
+/**
+ * Collapse spaces left between nodes, keeping the two-space hard break from
+ * `<br>`, and drop spaces at paragraph breaks. Fenced code is left as is.
+ */
+const normalizeMarkdown = (markdown: string): string =>
+	markdown
+		.split(/(```[\s\S]*?```)/)
+		.map((part, i) =>
+			i % 2 === 1
+				? part
+				: part
+						.replace(/ +/g, (spaces, offset: number, all: string) =>
+							spaces.length > 1 && all[offset + spaces.length] === "\n"
+								? "  "
+								: " ",
+						)
+						.replace(/ *\n\n */g, "\n\n"),
+		)
+		.join("")
+		.trim();
 
 /**
  * Helper to handle generic block elements (div, section, etc.)
@@ -149,35 +183,34 @@ function* handleGenericInline(
 const tagHandlers: Record<string, ElementHandler> = {
 	// --- Inline Styles ---
 	strong: function* (el) {
-		yield `**${consumeAndTrim(el)}**`;
+		yield wrapInline(el, "**");
 	},
 	b: function* (el) {
-		yield `**${consumeAndTrim(el)}**`;
+		yield wrapInline(el, "**");
 	},
 	em: function* (el) {
-		yield `*${consumeAndTrim(el)}*`;
+		yield wrapInline(el, "*");
 	},
 	i: function* (el) {
-		yield `*${consumeAndTrim(el)}*`;
+		yield wrapInline(el, "*");
 	},
 	del: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+		yield wrapInline(el, "~~");
 	},
 	s: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+		yield wrapInline(el, "~~");
 	},
 	strike: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+		yield wrapInline(el, "~~");
 	},
 	code: function* (el) {
-		yield `\`${consumeAndTrim(el)}\``;
+		yield wrapInline(el, "`");
 	},
 
 	// --- Media & Links ---
 	a: function* (el) {
 		const href = el.getAttribute("href") || "#";
-		const text = consumeAndTrim(el);
-		yield `[${text}](${href})`;
+		yield wrapInline(el, "[", `](${href})`);
 	},
 	img: function* () {
 		// Explicitly ignore images based on requirement,
@@ -485,9 +518,9 @@ export const getMarkdownFromSection = (section: DOMSection): string => {
 		}
 	}
 
-	return parts.join("");
+	return normalizeMarkdown(parts.join(""));
 };
 
 export const getMarkdownFromNode = (node: Node): string => {
-	return Array.from(iterateMarkdown(node)).join("");
+	return normalizeMarkdown(Array.from(iterateMarkdown(node)).join(""));
 };
