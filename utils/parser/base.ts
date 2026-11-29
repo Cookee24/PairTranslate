@@ -298,6 +298,12 @@ export async function* elementWalker(state: State): SectionGenerator {
 		observeElement(root);
 	}
 
+	// Nothing to wait for: the scan of the roots is complete.
+	if (!state.listenNew) {
+		cleanup();
+		return;
+	}
+
 	if (state.signal) {
 		if (state.signal.aborted) {
 			return;

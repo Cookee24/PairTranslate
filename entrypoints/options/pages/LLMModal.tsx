@@ -1,5 +1,6 @@
 import {
 	Box,
+	DollarSign,
 	Eye,
 	EyeOff,
 	Globe,
@@ -515,6 +516,29 @@ export default (props: LLMModalProps) => {
 					</div>
 				</div>
 
+				<div class="grid gap-4 md:grid-cols-2">
+					<PriceField
+						label={t("settings.llmModal.inputPrice")}
+						value={formData().pricing?.inputPerM}
+						onChange={(inputPerM) =>
+							setFormData({
+								...formData(),
+								pricing: pricingWith(formData().pricing, { inputPerM }),
+							})
+						}
+					/>
+					<PriceField
+						label={t("settings.llmModal.outputPrice")}
+						value={formData().pricing?.outputPerM}
+						onChange={(outputPerM) =>
+							setFormData({
+								...formData(),
+								pricing: pricingWith(formData().pricing, { outputPerM }),
+							})
+						}
+					/>
+				</div>
+
 				<QueueOverrideFields
 					value={formData().queue}
 					defaults={props.queueDefaults}
@@ -529,3 +553,48 @@ export default (props: LLMModalProps) => {
 		</Modal>
 	);
 };
+
+type Pricing = NonNullable<LLMService["pricing"]>;
+
+/** Pricing is stored once either price is set; the unset one counts as 0. */
+const pricingWith = (
+	current: Pricing | undefined,
+	change: { inputPerM?: number; outputPerM?: number },
+): Pricing | undefined => {
+	const inputPerM =
+		"inputPerM" in change ? change.inputPerM : current?.inputPerM;
+	const outputPerM =
+		"outputPerM" in change ? change.outputPerM : current?.outputPerM;
+	if (inputPerM === undefined && outputPerM === undefined) return undefined;
+	return { inputPerM: inputPerM ?? 0, outputPerM: outputPerM ?? 0 };
+};
+
+const PriceField = (props: {
+	label: string;
+	value?: number;
+	onChange: (value: number | undefined) => void;
+}) => (
+	<div class="form-control">
+		<div class="label pb-1">
+			<span class="label-text text-xs font-semibold uppercase text-base-content/60">
+				{props.label}
+			</span>
+		</div>
+		<label class="input input-bordered flex items-center gap-2">
+			<DollarSign size={16} class="text-base-content/60" />
+			<input
+				type="number"
+				min="0"
+				step="0.01"
+				class="grow bg-transparent"
+				value={props.value ?? ""}
+				onChange={(e) =>
+					props.onChange(
+						e.currentTarget.value ? Number(e.currentTarget.value) : undefined,
+					)
+				}
+				placeholder="0.00"
+			/>
+		</label>
+	</div>
+);

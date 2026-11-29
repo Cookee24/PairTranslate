@@ -10,6 +10,12 @@ import type {
 } from "./types";
 import { LLMError, LLMErrorType } from "./types";
 
+/** OpenRouter adds the USD cost of the call to the usage object. */
+const providerCost = (usage: object): { cost?: number } => {
+	const cost = (usage as { cost?: unknown }).cost;
+	return typeof cost === "number" ? { cost } : {};
+};
+
 const extractReasoning = (content: object | undefined): string | undefined => {
 	if (!content) return undefined;
 	const KEYS = ["reasoning", "reasoning_content", "think"];
@@ -134,6 +140,7 @@ export function createOpenAIClient(config: ClientConfig): LLMClient {
 							promptTokens: response.usage.prompt_tokens,
 							completionTokens: response.usage.completion_tokens,
 							totalTokens: response.usage.total_tokens,
+							...providerCost(response.usage),
 						},
 					}),
 					providerResponse: response,
@@ -203,6 +210,7 @@ export function createOpenAIClient(config: ClientConfig): LLMClient {
 								promptTokens: chunk.usage.prompt_tokens,
 								completionTokens: chunk.usage.completion_tokens,
 								totalTokens: chunk.usage.total_tokens,
+								...providerCost(chunk.usage),
 							},
 						};
 					}

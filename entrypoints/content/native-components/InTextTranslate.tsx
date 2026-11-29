@@ -27,9 +27,13 @@ const NEW_LINE_THRESHOLD = 10;
 
 type SectionTextPair = [DOMSection, string];
 
+export type SectionStatus = "loading" | "done" | "error";
+
 interface BatchProps {
 	sections: Set<DOMSection>;
 	onDelete?: (section: DOMSection) => void;
+	/** Called whenever a section's translation state changes. */
+	onStatus?: (section: DOMSection, status: SectionStatus) => void;
 }
 export const BatchInTextTranslation = (props: BatchProps) => {
 	const { settings } = useSettings();
@@ -131,7 +135,11 @@ export const BatchInTextTranslation = (props: BatchProps) => {
 	return (
 		<Index each={renderList()}>
 			{(sections) => (
-				<BatchRender sections={sections()} onDelete={props.onDelete} />
+				<BatchRender
+					sections={sections()}
+					onDelete={props.onDelete}
+					onStatus={props.onStatus}
+				/>
 			)}
 		</Index>
 	);
@@ -140,6 +148,7 @@ export const BatchInTextTranslation = (props: BatchProps) => {
 interface BatchRenderProps {
 	sections: SectionTextPair[];
 	onDelete?: (section: DOMSection) => void;
+	onStatus?: (section: DOMSection, status: SectionStatus) => void;
 }
 const BatchRender = (props: BatchRenderProps) => {
 	const { settings } = useSettings();
@@ -153,6 +162,19 @@ const BatchRender = (props: BatchRenderProps) => {
 		ctx: () => ({
 			page: getPageContext(),
 		}),
+	});
+
+	createEffect(() => {
+		const onStatus = props.onStatus;
+		if (!onStatus) return;
+		getter().forEach((item, index) => {
+			const section = props.sections[index]?.[0];
+			if (!section) return;
+			onStatus(
+				section,
+				item.loading ? "loading" : item.error ? "error" : "done",
+			);
+		});
 	});
 
 	const hideOriginal = createMemo(

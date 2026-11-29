@@ -66,6 +66,13 @@ export const LLMServiceSettings = BaseServiceSettings.extend({
 	maxOutputTokens: z.number().optional(),
 	thinkingBudget: z.enum(THINKING_BUDGET_LEVELS).optional(),
 	extraBody: z.record(z.string(), z.unknown()).optional(),
+	/** USD per million tokens, for cost estimates when the provider reports none. */
+	pricing: z
+		.object({
+			inputPerM: z.number().min(0),
+			outputPerM: z.number().min(0),
+		})
+		.optional(),
 });
 
 export const TraditionalServiceSettings = BaseServiceSettings.extend({

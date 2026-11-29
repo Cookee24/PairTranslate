@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route } from "@solidjs/router";
 import {
 	Activity,
+	BookOpen,
 	BrainCircuit,
 	Bug,
 	Cog,
@@ -11,9 +12,12 @@ import {
 	Menu as MenuIcon,
 } from "lucide-solid";
 import { createEffect, createMemo, createSignal, type JSX } from "solid-js";
+import { Menu } from "~/components/Menu";
 import { SettingsRecoveryBanner } from "~/components/SettingsRecoveryBanner";
 import { SettingsProvider, useSettings } from "~/hooks/settings";
+import { openEpubTranslator } from "~/utils/epub-page";
 import { t } from "~/utils/i18n";
+import { isAndroid } from "~/utils/isandroid";
 import { getThemeClass } from "~/utils/theme";
 import Nav from "./components/Nav";
 import About from "./pages/About";
@@ -134,6 +138,19 @@ const SettingsPage = () => {
 					<Info size={16} />
 					{t("nav.about")}
 				</Nav.Item>
+				{/* EPUB translation is a desktop feature. */}
+				{!isAndroid() && (
+					<Menu.Item>
+						<button
+							type="button"
+							onClick={() => void openEpubTranslator()}
+							class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-base-content/70 transition hover:bg-base-200"
+						>
+							<BookOpen size={16} />
+							{t("popup.navigation.openEpubTranslator")}
+						</button>
+					</Menu.Item>
+				)}
 			</Nav.Root>
 		</div>
 	);

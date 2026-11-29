@@ -1,6 +1,10 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 import { OPEN_TRANSLATOR_POPUP_COMMAND } from "./utils/constants";
+
+const shim = (name: string) =>
+	fileURLToPath(new URL(`./utils/epub/shims/${name}.ts`, import.meta.url));
 
 // See https://wxt.dev/api/config.html
 export default defineConfig({
@@ -37,6 +41,18 @@ export default defineConfig({
 		],
 	},
 	vite: (configEnv) => ({
+		resolve: {
+			// `@smoores/epub` (the EPUB translator) imports Node modules; only
+			// its file-path APIs use them, which the extension never calls.
+			alias: [
+				{ find: /^(node:)?path(\/posix)?$/, replacement: "pathe" },
+				{
+					find: /^(node:fs\/promises|@smoores\/fs)$/,
+					replacement: shim("fs"),
+				},
+				{ find: /^node:crypto$/, replacement: shim("crypto") },
+			],
+		},
 		plugins: [
 			tailwindcss(),
 			{

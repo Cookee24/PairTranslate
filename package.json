@@ -2,7 +2,7 @@
 	"name": "pair-translate",
 	"description": "A browser extension for translating text on webpages.",
 	"private": true,
-	"version": "2.6.0",
+	"version": "2.7.0",
 	"type": "module",
 	"scripts": {
 		"dev": "wxt",
@@ -21,6 +21,7 @@
 	"dependencies": {
 		"@anthropic-ai/sdk": "^0.91.1",
 		"@google/genai": "^1.52.0",
+		"@smoores/epub": "0.1.9",
 		"@solid-primitives/deep": "^0.3.7",
 		"@solid-primitives/refs": "^1.1.4",
 		"@solidjs/router": "^0.16.3",
@@ -31,6 +32,7 @@
 		"mathml-to-latex": "^1.8.0",
 		"motion": "^12.43.0",
 		"openai": "^6.49.0",
+		"pathe": "^2.0.3",
 		"reflect-metadata": "^0.2.2",
 		"remark-math": "^6.0.0",
 		"remark-parse": "^11.0.0",
@@ -50,6 +52,7 @@
 		"@wxt-dev/auto-icons": "^1.1.1",
 		"@wxt-dev/module-solid": "^1.1.4",
 		"daisyui": "^5.7.9",
+		"linkedom": "^0.18.12",
 		"tailwindcss": "^4.3.3",
 		"typescript": "^6.0.3",
 		"wxt": "^0.20.27"
