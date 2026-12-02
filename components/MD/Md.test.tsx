@@ -70,3 +70,36 @@ test("leaves unknown placeholders visible instead of guessing", () => {
 
 	expect(host.textContent).toBe("a [[PT9]] b");
 });
+
+test("recovers a placeholder wrapped in inline code by the model", () => {
+	const code = document.createElement("code");
+	code.textContent = "Ride";
+	const tokens: InlineTokenMap = new Map([["[[PT0]]", code]]);
+
+	dispose = render(() => <Md text="传递 `[[PT0]]`。" tokens={tokens} />, host);
+
+	expect(host.querySelector("code")?.textContent).toBe("Ride");
+	expect(host.textContent).toBe("传递 Ride。");
+	expect(host.textContent).not.toContain("[[PT0]]");
+});
+
+test("drops active descendants and unsafe hrefs from clones", () => {
+	const code = document.createElement("code");
+	code.textContent = "safe";
+	const script = document.createElement("script");
+	script.textContent = "window.__pt = true";
+	const style = document.createElement("style");
+	style.textContent = "body { display: none }";
+	const link = document.createElement("a");
+	link.setAttribute("href", "data:text/html,<script>alert(1)</script>");
+	link.textContent = "x";
+	code.append(script, style, link);
+	const tokens: InlineTokenMap = new Map([["[[PT0]]", code]]);
+
+	dispose = render(() => <Md text="[[PT0]]" tokens={tokens} />, host);
+
+	expect(host.querySelector("script")).toBeNull();
+	expect(host.querySelector("style")).toBeNull();
+	expect(host.querySelector("a")?.hasAttribute("href")).toBe(false);
+	expect(host.textContent).toBe("safex");
+});

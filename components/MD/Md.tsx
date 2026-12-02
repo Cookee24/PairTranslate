@@ -46,7 +46,11 @@ function renderNode(node: RootContent, tokens?: InlineTokenMap): JSX.Element {
 		case "text":
 			return renderText(node.value, tokens);
 		case "inlineCode":
-			return <code>{node.value}</code>;
+			return tokens?.size && node.value.includes("[[PT") ? (
+				renderText(node.value, tokens)
+			) : (
+				<code>{node.value}</code>
+			);
 		case "html":
 			return <code>{node.value}</code>;
 		case "code":
@@ -132,15 +136,35 @@ function renderText(value: string, tokens?: InlineTokenMap): JSX.Element {
 	return <>{parts}</>;
 }
 
+const UNSAFE_CLONE_TAGS: Record<string, true> = {
+	script: true,
+	style: true,
+	iframe: true,
+	object: true,
+	embed: true,
+	link: true,
+	meta: true,
+	base: true,
+	form: true,
+	input: true,
+	button: true,
+	select: true,
+	textarea: true,
+};
+
 /**
- * Clone a source inline node without creating duplicate ids or copying inline
- * event handlers into the translation.
+ * Clone a source inline node without creating duplicate ids, copying inline
+ * event handlers, or carrying active content into the translation.
  */
 function sanitizeInlineClone(node: Node): Node {
 	const clone = node.cloneNode(true);
 	const clean = (current: Node) => {
 		if (current.nodeType !== Node.ELEMENT_NODE) return;
 		const element = current as Element;
+		if (UNSAFE_CLONE_TAGS[element.tagName.toLowerCase()]) {
+			element.remove();
+			return;
+		}
 		element.removeAttribute("id");
 		for (const attribute of Array.from(element.attributes)) {
 			if (
@@ -152,7 +176,9 @@ function sanitizeInlineClone(node: Node): Node {
 		}
 		if (
 			element.tagName.toLowerCase() === "a" &&
-			/^\s*javascript:/i.test(element.getAttribute("href") ?? "")
+			/^\s*(?:javascript|vbscript|data):/i.test(
+				element.getAttribute("href") ?? "",
+			)
 		) {
 			element.removeAttribute("href");
 		}

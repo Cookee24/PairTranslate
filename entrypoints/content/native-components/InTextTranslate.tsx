@@ -23,6 +23,7 @@ import { t } from "~/utils/i18n";
 import {
 	getTokenizedMarkdownFromSection,
 	type InlineTokenMap,
+	restoreInlineMarkdown,
 	restoreInlineTokens,
 	validateInlineTokens,
 } from "~/utils/markdown";
@@ -388,7 +389,7 @@ export const TranslationRender = (props: TranslationRenderProps) => {
 					onClose={closeTooltip}
 					onCopyMarkdown={() => {
 						if (props.text) {
-							copyToClipboard(restoreInlineTokens(props.text, props.tokens));
+							copyToClipboard(restoreInlineMarkdown(props.text, props.tokens));
 						}
 						closeTooltip();
 					}}

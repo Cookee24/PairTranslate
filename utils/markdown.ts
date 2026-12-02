@@ -669,6 +669,23 @@ export const restoreInlineTokens = (
 };
 
 /**
+ * Restore tokens for Markdown output such as the clipboard. Code stays
+ * delimited by backticks; other inline atoms use their text content.
+ */
+export const restoreInlineMarkdown = (
+	text: string,
+	tokens?: InlineTokenMap,
+): string => {
+	if (!tokens?.size) return text;
+	return text.replace(/\[\[PT\d+\]\]/g, (token) => {
+		const element = tokens.get(token);
+		if (!element) return token;
+		const value = element.textContent ?? "";
+		return element.tagName.toLowerCase() === "code" ? `\`${value}\`` : value;
+	});
+};
+
+/**
  * A translation is usable only if every placeholder survived exactly once.
  * Models occasionally translate, drop, or duplicate the opaque tokens.
  */

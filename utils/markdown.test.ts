@@ -4,6 +4,7 @@ import {
 	getMarkdownFromNode,
 	getMarkdownFromSection,
 	getTokenizedMarkdownFromSection,
+	restoreInlineMarkdown,
 	restoreInlineTokens,
 	validateInlineTokens,
 } from "./markdown";
@@ -78,6 +79,9 @@ describe("inline token extraction", () => {
 		expect(tokens.get("[[PT0]]")?.textContent).toBe("Ride");
 		expect(tokens.get("[[PT1]]")?.textContent).toBe("1");
 		expect(restoreInlineTokens(text, tokens)).toContain("A Ride and a note1.");
+		expect(restoreInlineMarkdown(text, tokens)).toContain(
+			"A `Ride` and a note1.",
+		);
 		expect(validateInlineTokens(text, tokens)).toBeUndefined();
 	});
 
