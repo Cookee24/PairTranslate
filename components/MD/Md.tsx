@@ -1,3 +1,4 @@
+import type { RootContent } from "mdast";
 import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import {
@@ -11,11 +12,12 @@ import {
 import { createStore, reconcile } from "solid-js/store";
 import { Dynamic } from "solid-js/web";
 import { unified } from "unified";
-import { fixMarkdown } from "~/utils/markdown";
+import { fixMarkdown, type InlineTokenMap } from "~/utils/markdown";
 import NativeMapping from "./Native";
 
 interface Props {
 	text?: string;
+	tokens?: InlineTokenMap;
 	onError?: (error: unknown) => void;
 }
 
@@ -29,7 +31,7 @@ export const Md = (props: Props) => {
 		try {
 			return parser
 				.parse(fixMarkdown(props.text || ""))
-				.children.map(renderNode);
+				.children.map((node) => renderNode(node, props.tokens));
 		} catch (error) {
 			props.onError?.(error);
 			return [];
@@ -38,10 +40,11 @@ export const Md = (props: Props) => {
 	return <>{content()}</>;
 };
 
-function renderNode(node: import("mdast").RootContent): JSX.Element {
+function renderNode(node: RootContent, tokens?: InlineTokenMap): JSX.Element {
+	const render = (child: RootContent) => renderNode(child, tokens);
 	switch (node.type) {
 		case "text":
-			return node.value;
+			return renderText(node.value, tokens);
 		case "inlineCode":
 			return <code>{node.value}</code>;
 		case "html":
@@ -53,11 +56,9 @@ function renderNode(node: import("mdast").RootContent): JSX.Element {
 				</pre>
 			);
 		case "paragraph":
-			return (
-				<p style={{ display: "contents" }}>{node.children.map(renderNode)}</p>
-			);
+			return <p style={{ display: "contents" }}>{node.children.map(render)}</p>;
 		case "list": {
-			const children = node.children.map(renderNode);
+			const children = node.children.map(render);
 			return node.ordered ? (
 				<ol style={{ display: "contents" }}>{children}</ol>
 			) : (
@@ -66,18 +67,18 @@ function renderNode(node: import("mdast").RootContent): JSX.Element {
 		}
 		case "listItem":
 			return (
-				<li style={{ display: "contents" }}>{node.children.map(renderNode)}</li>
+				<li style={{ display: "contents" }}>{node.children.map(render)}</li>
 			);
 		case "heading":
 			return (
 				<Dynamic component={`h${node.depth}` as const}>
-					{node.children.map(renderNode)}
+					{node.children.map(render)}
 				</Dynamic>
 			);
 		case "link":
 			return (
 				<a href={node.url} title={node.title || undefined}>
-					{node.children.map(renderNode)}
+					{node.children.map(render)}
 				</a>
 			);
 		case "image":
@@ -97,28 +98,74 @@ function renderNode(node: import("mdast").RootContent): JSX.Element {
 		case "thematicBreak":
 			return <hr />;
 		case "emphasis":
-			return <em>{node.children.map(renderNode)}</em>;
+			return <em>{node.children.map(render)}</em>;
 		case "strong":
-			return <strong>{node.children.map(renderNode)}</strong>;
+			return <strong>{node.children.map(render)}</strong>;
 		case "blockquote":
-			return <blockquote>{node.children.map(renderNode)}</blockquote>;
+			return <blockquote>{node.children.map(render)}</blockquote>;
 		case "delete":
-			return <del>{node.children.map(renderNode)}</del>;
+			return <del>{node.children.map(render)}</del>;
 		case "table":
-			return <table>{node.children.map(renderNode)}</table>;
+			return <table>{node.children.map(render)}</table>;
 		case "tableRow":
-			return <tr>{node.children.map(renderNode)}</tr>;
+			return <tr>{node.children.map(render)}</tr>;
 		case "tableCell":
-			return <td>{node.children.map(renderNode)}</td>;
+			return <td>{node.children.map(render)}</td>;
 		default:
 			return null;
 	}
 }
 
+function renderText(value: string, tokens?: InlineTokenMap): JSX.Element {
+	if (!tokens?.size || !value.includes("[[PT")) return value;
+	const parts: Array<string | Node> = [];
+	let lastIndex = 0;
+	for (const match of value.matchAll(/\[\[PT\d+\]\]/g)) {
+		const index = match.index ?? 0;
+		if (index > lastIndex) parts.push(value.slice(lastIndex, index));
+		const token = match[0];
+		const source = tokens.get(token);
+		parts.push(source ? sanitizeInlineClone(source) : token);
+		lastIndex = index + token.length;
+	}
+	if (lastIndex < value.length) parts.push(value.slice(lastIndex));
+	return <>{parts}</>;
+}
+
+/**
+ * Clone a source inline node without creating duplicate ids or copying inline
+ * event handlers into the translation.
+ */
+function sanitizeInlineClone(node: Node): Node {
+	const clone = node.cloneNode(true);
+	const clean = (current: Node) => {
+		if (current.nodeType !== Node.ELEMENT_NODE) return;
+		const element = current as Element;
+		element.removeAttribute("id");
+		for (const attribute of Array.from(element.attributes)) {
+			if (
+				/^on/i.test(attribute.name) ||
+				attribute.name.startsWith("data-pt-")
+			) {
+				element.removeAttribute(attribute.name);
+			}
+		}
+		if (
+			element.tagName.toLowerCase() === "a" &&
+			/^\s*javascript:/i.test(element.getAttribute("href") ?? "")
+		) {
+			element.removeAttribute("href");
+		}
+		for (const child of Array.from(element.childNodes)) clean(child);
+	};
+	clean(clone);
+	return clone;
+}
+
 const Native = NativeMapping();
 export const MdStyled = (props: Props) => {
 	const [tree, setTree] = createStore({
-		children: [] as import("mdast").RootContent[],
+		children: [] as RootContent[],
 	});
 
 	createEffect(() => {
@@ -135,7 +182,7 @@ export const MdStyled = (props: Props) => {
 };
 
 const Styled = NativeMapping(true, true);
-const RenderStyledNode = (props: import("mdast").RootContent) => {
+const RenderStyledNode = (props: RootContent) => {
 	return (
 		<Switch>
 			<Match when={props.type === "heading" && props}>

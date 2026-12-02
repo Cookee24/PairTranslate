@@ -122,6 +122,12 @@ export function createBatchTranslation(
 		/** Prepare context only when the batch cannot be served from cache. */
 		beforeTranslate?: () => Promise<unknown>;
 		ctx?: () => Record<string, unknown>;
+		/** Reject a translation that loses or duplicates inline placeholders. */
+		validateOutput?: (
+			source: string,
+			output: string,
+			index: number,
+		) => string | undefined;
 	},
 ): BatchReturn {
 	const promptId = options.promptId;
@@ -191,8 +197,9 @@ export function createBatchTranslation(
 
 	const applyResponse = (
 		resp: TranslateUnaryPayload<string[]>,
-		len: number,
+		texts: string[],
 	) => {
+		const len = texts.length;
 		const normalized = normalizeUnaryResponse<string[]>(resp);
 		const translated = Array.isArray(normalized.output)
 			? normalized.output
@@ -202,6 +209,21 @@ export function createBatchTranslation(
 			batch(() => {
 				normalized.errors?.forEach((message, index) => {
 					if (!message || index >= len) return;
+					setError(
+						index,
+						createTranslateError(TranslateErrorType.VALIDATION_ERROR, message),
+					);
+					setTextResult(index, undefined);
+					setSkipped(index, false);
+				});
+			});
+		}
+		if (options.validateOutput) {
+			batch(() => {
+				translated.forEach((text, index) => {
+					if (index >= len || normalized.errors?.[index]) return;
+					const message = options.validateOutput?.(texts[index], text, index);
+					if (!message) return;
 					setError(
 						index,
 						createTranslateError(TranslateErrorType.VALIDATION_ERROR, message),
@@ -241,7 +263,7 @@ export function createBatchTranslation(
 		};
 		const cached = !cleanCache && options.takeCached?.();
 		if (cached) {
-			applyResponse(cached, texts.length);
+			applyResponse(cached, texts);
 			return;
 		}
 		setAllLoading(texts.length);
@@ -271,7 +293,7 @@ export function createBatchTranslation(
 					);
 					if (abortController.signal.aborted) return;
 					if (cached) {
-						applyResponse(cached, texts.length);
+						applyResponse(cached, texts);
 						return;
 					}
 				}
@@ -284,7 +306,7 @@ export function createBatchTranslation(
 					texts,
 					abortController.signal,
 				);
-				if (!abortController.signal.aborted) applyResponse(resp, texts.length);
+				if (!abortController.signal.aborted) applyResponse(resp, texts);
 			} catch (e) {
 				if (!abortController.signal.aborted) {
 					setAllError(convertGenericError(e), texts.length);
@@ -361,11 +383,28 @@ export function createBatchTranslation(
 				const value = Array.isArray(normalized.output)
 					? normalized.output[0]
 					: normalized.output;
+				const responseSkipped = Array.isArray(normalized.skipped)
+					? normalized.skipped[0] === true
+					: normalized.skipped === true;
+				if (!responseSkipped) {
+					const validation = options.validateOutput?.(text_, value, index);
+					if (validation) {
+						batch(() => {
+							setError(
+								index,
+								createTranslateError(
+									TranslateErrorType.VALIDATION_ERROR,
+									validation,
+								),
+							);
+							setTextResult(index, undefined);
+							setSkipped(index, false);
+						});
+						return;
+					}
+				}
 				batch(() => {
 					setError(index, undefined);
-					const responseSkipped = Array.isArray(normalized.skipped)
-						? normalized.skipped[0] === true
-						: normalized.skipped === true;
 					setTextResult(index, responseSkipped ? undefined : value);
 					setSkipped(index, responseSkipped);
 				});

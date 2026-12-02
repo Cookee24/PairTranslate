@@ -55,12 +55,34 @@ export const normalizePromptInput = (
 export const toTextArray = (text: TranslatePayload): string[] =>
 	Array.isArray(text) ? text : text ? [text] : [];
 
+const INLINE_PLACEHOLDER_RULE =
+	"Opaque placeholders such as `[[PT0]]` are not translatable text. Keep each placeholder exactly once, unchanged and in its original position. Never translate, remove, duplicate, or reorder them.";
+
+function hasInlinePlaceholders(text: unknown): boolean {
+	if (typeof text === "string") return text.includes("[[PT");
+	if (Array.isArray(text)) {
+		return text.some(
+			(item) => typeof item === "string" && item.includes("[[PT"),
+		);
+	}
+	return false;
+}
+
 export const initializeConversation = (
 	prompt: CompiledPrompt,
 	ctx: Parameters<typeof tokensToString>[0],
 ): Message[] => {
 	const systemContent = tokensToString(ctx, prompt.systemTokens);
-	return systemContent ? [{ role: "system", content: systemContent }] : [];
+	// Custom and pre-existing saved prompts do not contain the placeholder
+	// rule. Add it for this request instead of resetting every user's prompt.
+	const content =
+		systemContent &&
+		prompt.input === "stringArray" &&
+		hasInlinePlaceholders(ctx.text) &&
+		!systemContent.includes("[[PT")
+			? `${systemContent}\n\n${INLINE_PLACEHOLDER_RULE}`
+			: systemContent;
+	return content ? [{ role: "system", content }] : [];
 };
 
 export const snapshotConversation = (messages: Message[]): Message[] =>

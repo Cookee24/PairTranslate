@@ -1,5 +1,8 @@
 import { batch as batchUpdates, createSignal, onCleanup } from "solid-js";
-import { getMarkdownFromSection } from "~/utils/markdown";
+import {
+	getTokenizedMarkdownFromSection,
+	type InlineTokenMap,
+} from "~/utils/markdown";
 import { nextTask } from "~/utils/next-task";
 import { isDisplayOnlyMarkdown } from "~/utils/parser/math-section";
 import type { DOMSection } from "~/utils/parser/types";
@@ -7,7 +10,12 @@ import type { EffectiveQueueSettings } from "~/utils/settings/services";
 import { estimateTokens } from "~/utils/token-estimate";
 import type { TranslationResponse } from "~/utils/translation-result";
 
-export type SectionTextPair = [DOMSection, string];
+export type SectionTextPair = [DOMSection, string, tokens?: InlineTokenMap];
+
+function extractSectionPair(section: DOMSection): SectionTextPair {
+	const { text, tokens } = getTokenizedMarkdownFromSection(section);
+	return [section, text, tokens];
+}
 
 export interface FullPageBatch {
 	sections: () => SectionTextPair[];
@@ -94,10 +102,7 @@ export function createFullPageBatches(
 				section[0].parentNode !== section[1].parentNode
 			)
 				continue;
-			const pair: SectionTextPair = previous ?? [
-				section,
-				getMarkdownFromSection(section),
-			];
+			const pair: SectionTextPair = previous ?? extractSectionPair(section);
 			if (isDisplayOnlyMarkdown(pair[1])) continue;
 			const cost = estimateTokens(pair[1]);
 			if (members.length && tokens + cost > limits.maxTokensPerBatch) {

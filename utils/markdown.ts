@@ -62,14 +62,54 @@ export const fixMarkdown = (text: string): string => {
 	return fixedText;
 };
 
+export type InlineTokenMap = ReadonlyMap<string, Element>;
+
+type MarkdownContext = {
+	tokenFor(element: Element): string;
+};
+
+/**
+ * Inline elements whose content is not natural-language text. During
+ * translation they become opaque placeholders, and the renderer clones the
+ * original element back so its markup, classes, and links survive.
+ */
+const INLINE_TOKEN_TAGS: Record<string, true> = {
+	code: true,
+	kbd: true,
+	samp: true,
+	sub: true,
+	sup: true,
+	var: true,
+};
+
+/**
+ * Pandoc, GitHub, and markdown-it variants wrap the footnote marker in an
+ * anchor instead of putting the anchor inside a `sup`. Keep that whole link
+ * atomic so its hash target survives.
+ */
+function isFootnoteLink(element: Element): boolean {
+	if (element.tagName.toLowerCase() !== "a") return false;
+	const href = element.getAttribute("href");
+	if (!href?.startsWith("#")) return false;
+	return (
+		element.hasAttribute("data-footnote-ref") ||
+		element.getAttribute("role") === "doc-noteref" ||
+		element.classList.contains("footnote-ref")
+	);
+}
+
 type ElementHandler = (
 	element: HTMLElement,
+	context?: MarkdownContext,
 ) => Generator<string, void, unknown>;
 
 /**
  * Main generator function to traverse the DOM node.
  */
-function* iterateMarkdown(node: Node): Generator<string, void, unknown> {
+function* iterateMarkdown(
+	node: Node,
+	context?: MarkdownContext,
+): Generator<string, void, unknown> {
 	// 1. Handle Text Nodes
 	if (node.nodeType === Node.TEXT_NODE) {
 		if (node.parentElement && !isVisiblePageContent(node.parentElement)) return;
@@ -84,17 +124,22 @@ function* iterateMarkdown(node: Node): Generator<string, void, unknown> {
 		const element = node as HTMLElement;
 		if (!isVisiblePageContent(element)) {
 			// CSS visibility may be restored by descendants, unlike display:none.
-			yield* iterateChildren(element);
+			yield* iterateChildren(element, context);
 			return;
 		}
 		const tagName = element.tagName.toLowerCase();
 
+		if (context && (INLINE_TOKEN_TAGS[tagName] || isFootnoteLink(element))) {
+			yield context.tokenFor(element);
+			return;
+		}
+
 		const handler = tagHandlers[tagName];
 
 		if (handler) {
-			yield* handler(element);
+			yield* handler(element, context);
 		} else {
-			yield* iterateChildren(element);
+			yield* iterateChildren(element, context);
 		}
 	}
 }
@@ -104,9 +149,10 @@ function* iterateMarkdown(node: Node): Generator<string, void, unknown> {
  */
 function* iterateChildren(
 	element: HTMLElement,
+	context?: MarkdownContext,
 ): Generator<string, void, unknown> {
 	for (const child of element.childNodes) {
-		yield* iterateMarkdown(child);
+		yield* iterateMarkdown(child, context);
 	}
 }
 
@@ -114,8 +160,11 @@ function* iterateChildren(
  * Consumes the generator output for an element and returns a trimmed string.
  * Used for inline elements where the result must be captured immediately (e.g., inside **bold**).
  */
-const consumeAndTrim = (element: HTMLElement): string => {
-	return Array.from(iterateChildren(element)).join("").trim();
+const consumeAndTrim = (
+	element: HTMLElement,
+	context?: MarkdownContext,
+): string => {
+	return Array.from(iterateChildren(element, context)).join("").trim();
 };
 
 /**
@@ -125,6 +174,7 @@ const consumeAndTrim = (element: HTMLElement): string => {
 function* handleGenericBlock(
 	el: HTMLElement,
 	tagName: string,
+	context?: MarkdownContext,
 ): Generator<string> {
 	// Check if this block is actually a wrapper for Math (Katex/MathJax)
 	const mathContent = tryExtractMath(el, tagName);
@@ -134,7 +184,7 @@ function* handleGenericBlock(
 	}
 
 	// Standard block handling
-	const content = consumeAndTrim(el);
+	const content = consumeAndTrim(el, context);
 	if (content) {
 		yield `${content}\n\n`;
 	}
@@ -146,45 +196,46 @@ function* handleGenericBlock(
 function* handleGenericInline(
 	el: HTMLElement,
 	tagName: string,
+	context?: MarkdownContext,
 ): Generator<string> {
 	const mathContent = tryExtractMath(el, tagName);
 	if (mathContent) {
 		yield mathContent;
 		return;
 	}
-	yield* iterateChildren(el);
+	yield* iterateChildren(el, context);
 }
 
 const tagHandlers: Record<string, ElementHandler> = {
 	// --- Inline Styles ---
-	strong: function* (el) {
-		yield `**${consumeAndTrim(el)}**`;
+	strong: function* (el, context) {
+		yield `**${consumeAndTrim(el, context)}**`;
 	},
-	b: function* (el) {
-		yield `**${consumeAndTrim(el)}**`;
+	b: function* (el, context) {
+		yield `**${consumeAndTrim(el, context)}**`;
 	},
-	em: function* (el) {
-		yield `*${consumeAndTrim(el)}*`;
+	em: function* (el, context) {
+		yield `*${consumeAndTrim(el, context)}*`;
 	},
-	i: function* (el) {
-		yield `*${consumeAndTrim(el)}*`;
+	i: function* (el, context) {
+		yield `*${consumeAndTrim(el, context)}*`;
 	},
-	del: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+	del: function* (el, context) {
+		yield `~~${consumeAndTrim(el, context)}~~`;
 	},
-	s: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+	s: function* (el, context) {
+		yield `~~${consumeAndTrim(el, context)}~~`;
 	},
-	strike: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+	strike: function* (el, context) {
+		yield `~~${consumeAndTrim(el, context)}~~`;
 	},
-	code: function* (el) {
-		yield `\`${consumeAndTrim(el)}\``;
+	code: function* (el, context) {
+		yield `\`${consumeAndTrim(el, context)}\``;
 	},
 
 	// --- Media & Links ---
-	a: function* (el) {
-		const text = consumeAndTrim(el);
+	a: function* (el, context) {
+		const text = consumeAndTrim(el, context);
 		const href = el.getAttribute("href");
 		// Same-page fragment links (footnote refs, heading anchors, TOC entries,
 		// backlinks) are navigation chrome: the fragment is not translatable
@@ -204,18 +255,18 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Block Elements ---
-	p: function* (el) {
+	p: function* (el, context) {
 		// Paragraphs can also contain display math in some editors
-		yield* handleGenericBlock(el, "p");
+		yield* handleGenericBlock(el, "p", context);
 	},
-	span: function* (el) {
-		yield* handleGenericInline(el, "span");
+	span: function* (el, context) {
+		yield* handleGenericInline(el, "span", context);
 	},
-	div: function* (el) {
-		yield* handleGenericBlock(el, "div");
+	div: function* (el, context) {
+		yield* handleGenericBlock(el, "div", context);
 	},
-	section: function* (el) {
-		yield* handleGenericBlock(el, "section");
+	section: function* (el, context) {
+		yield* handleGenericBlock(el, "section", context);
 	},
 
 	// --- Specific Math Tags ---
@@ -233,28 +284,28 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Headings ---
-	h1: function* (el) {
-		yield* handleHeading(el, 1);
+	h1: function* (el, context) {
+		yield* handleHeading(el, 1, context);
 	},
-	h2: function* (el) {
-		yield* handleHeading(el, 2);
+	h2: function* (el, context) {
+		yield* handleHeading(el, 2, context);
 	},
-	h3: function* (el) {
-		yield* handleHeading(el, 3);
+	h3: function* (el, context) {
+		yield* handleHeading(el, 3, context);
 	},
-	h4: function* (el) {
-		yield* handleHeading(el, 4);
+	h4: function* (el, context) {
+		yield* handleHeading(el, 4, context);
 	},
-	h5: function* (el) {
-		yield* handleHeading(el, 5);
+	h5: function* (el, context) {
+		yield* handleHeading(el, 5, context);
 	},
-	h6: function* (el) {
-		yield* handleHeading(el, 6);
+	h6: function* (el, context) {
+		yield* handleHeading(el, 6, context);
 	},
 
 	// --- Complex Blocks ---
-	blockquote: function* (el) {
-		const quote = consumeAndTrim(el);
+	blockquote: function* (el, context) {
+		const quote = consumeAndTrim(el, context);
 		if (quote) {
 			// Prepends '> ' to every new line
 			yield `> ${quote.replace(/\n/g, "\n> ")}\n\n`;
@@ -265,15 +316,15 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Lists ---
-	ul: function* (el) {
-		yield* handleList(el, false);
+	ul: function* (el, context) {
+		yield* handleList(el, false, context);
 	},
-	ol: function* (el) {
-		yield* handleList(el, true);
+	ol: function* (el, context) {
+		yield* handleList(el, true, context);
 	},
-	li: function* (el) {
+	li: function* (el, context) {
 		// Fallback for standalone LI, though usually handled by UL/OL
-		yield `- ${consumeAndTrim(el)}\n`;
+		yield `- ${consumeAndTrim(el, context)}\n`;
 	},
 
 	pre: function* (el) {
@@ -293,7 +344,7 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Tables  ---
-	table: function* (el) {
+	table: function* (el, context) {
 		const table = el as HTMLTableElement;
 
 		const rows = table.rows;
@@ -302,7 +353,7 @@ const tagHandlers: Record<string, ElementHandler> = {
 		const headerCells = rows[0].cells;
 
 		const safeCell = (cell: Element) =>
-			consumeAndTrim(cell as HTMLElement).replace(/\|/g, "\\|");
+			consumeAndTrim(cell as HTMLElement, context).replace(/\|/g, "\\|");
 
 		let headerRow = "| ";
 		let dividerRow = "| ";
@@ -337,17 +388,25 @@ const tagHandlers: Record<string, ElementHandler> = {
 	noscript: function* () {},
 };
 
-function* handleHeading(el: HTMLElement, level: number): Generator<string> {
-	yield `${"#".repeat(level)} ${consumeAndTrim(el)}\n\n`;
+function* handleHeading(
+	el: HTMLElement,
+	level: number,
+	context?: MarkdownContext,
+): Generator<string> {
+	yield `${"#".repeat(level)} ${consumeAndTrim(el, context)}\n\n`;
 }
 
-function* handleList(el: HTMLElement, isOrdered: boolean): Generator<string> {
+function* handleList(
+	el: HTMLElement,
+	isOrdered: boolean,
+	context?: MarkdownContext,
+): Generator<string> {
 	let index = 1;
 	for (const child of el.children) {
 		// Only process actual LI elements
 		if (child.tagName.toLowerCase() !== "li") continue;
 
-		const liContent = consumeAndTrim(child as HTMLElement);
+		const liContent = consumeAndTrim(child as HTMLElement, context);
 		const indentedContent = liContent.replace(/\n/g, "\n    ");
 		const prefix = isOrdered ? `${index}. ` : "- ";
 
@@ -546,22 +605,93 @@ const tryExtractMath = (
 	return null;
 };
 
-/**
- * Public Entry Point
- */
-export const getMarkdownFromSection = (section: DOMSection): string => {
+export type TokenizedMarkdown = {
+	text: string;
+	tokens: InlineTokenMap;
+};
+
+function renderSection(section: DOMSection, context?: MarkdownContext): string {
 	const iter = iterateNodes(section[0], section[1]);
 	const parts: string[] = [];
 	for (const node of iter) {
-		const gen = iterateMarkdown(node);
+		const gen = iterateMarkdown(node, context);
 		for (const part of gen) {
 			parts.push(part);
 		}
 	}
 
 	return parts.join("");
+}
+
+/**
+ * Public Entry Point
+ */
+export const getMarkdownFromSection = (section: DOMSection): string =>
+	renderSection(section);
+
+/**
+ * Extract a section for translation, replacing non-translatable inline
+ * elements with placeholders. The returned token map is carried with the
+ * translation so the renderer can clone the original nodes back.
+ */
+export const getTokenizedMarkdownFromSection = (
+	section: DOMSection,
+): TokenizedMarkdown => {
+	const tokens = new Map<string, Element>();
+	let index = 0;
+	const context: MarkdownContext = {
+		tokenFor(element) {
+			const token = `[[PT${index++}]]`;
+			tokens.set(token, element);
+			return token;
+		},
+	};
+	return { text: renderSection(section, context), tokens };
 };
 
 export const getMarkdownFromNode = (node: Node): string => {
 	return Array.from(iterateMarkdown(node)).join("");
+};
+
+/**
+ * Turn a tokenized source or translation back into readable text for
+ * observations and the clipboard.
+ */
+export const restoreInlineTokens = (
+	text: string,
+	tokens?: InlineTokenMap,
+): string => {
+	if (!tokens?.size) return text;
+	return text.replace(
+		/\[\[PT\d+\]\]/g,
+		(token) => tokens.get(token)?.textContent ?? token,
+	);
+};
+
+/**
+ * A translation is usable only if every placeholder survived exactly once.
+ * Models occasionally translate, drop, or duplicate the opaque tokens.
+ */
+export const validateInlineTokens = (
+	output: string,
+	tokens?: InlineTokenMap,
+): string | undefined => {
+	if (!tokens?.size) return undefined;
+	const seen = new Set<string>();
+	for (const match of output.matchAll(/\[\[PT\d+\]\]/g)) {
+		const token = match[0];
+		if (!tokens.has(token)) {
+			return "Translation introduced an unknown inline placeholder.";
+		}
+		if (seen.has(token)) {
+			return "Translation duplicated an inline placeholder.";
+		}
+		seen.add(token);
+	}
+	for (const token of tokens.keys()) {
+		if (!seen.has(token)) {
+			return "Translation dropped an inline placeholder.";
+		}
+	}
+	return undefined;
 };

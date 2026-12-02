@@ -202,3 +202,14 @@ test("a late cache response cannot overwrite a new target language", async () =>
 	expect(read()[0]()).toBe("French translation");
 	expect(cachedUnary).toHaveBeenCalledTimes(2);
 });
+
+test("a response rejected by the output validator becomes a per-item error", async () => {
+	const [read] = start(() => Promise.resolve(), {
+		validateOutput: () => "dropped inline placeholder",
+	});
+	await flush();
+
+	expect(read()[0].error?.message).toBe("dropped inline placeholder");
+	expect(read()[0]()).toBeUndefined();
+	expect(read()[0].loading).toBe(false);
+});

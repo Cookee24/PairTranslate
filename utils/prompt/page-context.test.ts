@@ -46,3 +46,23 @@ describe("pageContext template block", () => {
 		expect(system).not.toContain("<context>");
 	});
 });
+
+describe("inline placeholder instruction", () => {
+	const systemFor = (systemPrompt: string, text: string[]) => {
+		const compiled = makeBatchPrompt(systemPrompt);
+		const ctx = buildContextWithTranslateParams({}, { dst: "en" }, text);
+		return initializeConversation(compiled, ctx)
+			.map((message) => message.content)
+			.join("\n");
+	};
+
+	test("adds the rule when the payload contains a placeholder", () => {
+		const system = systemFor("Translate the text.", ["a [[PT0]] b"]);
+		expect(system).toContain("Opaque placeholders");
+	});
+
+	test("does not duplicate a rule already present in the prompt", () => {
+		const system = systemFor("Keep `[[PT0]]` placeholders.", ["a [[PT0]] b"]);
+		expect(system).not.toContain("Opaque placeholders");
+	});
+});
