@@ -95,15 +95,6 @@ export const QueueControlSettings = z.object({
 });
 export type QueueControlSettings = z.infer<typeof QueueControlSettings>;
 
-export const DebugSettings = z.object({
-	verboseLogging: z.boolean().default(false),
-	traceLlms: z.boolean().default(false),
-	traceTraditional: z.boolean().default(false),
-	disableCache: z.boolean().default(false),
-	simulateLatencyMs: z.number().min(0).max(3000).default(0),
-});
-export type DebugSettings = z.infer<typeof DebugSettings>;
-
 export const TranslateSettings = z.object({
 	sourceLang: z.string().default("auto"),
 	targetLang: z.string().default("en"), // Default fallback, will be overridden by browser detection
@@ -142,6 +133,5 @@ export const SettingsSchema = z.object({
 	services: ServicesSettings,
 	queue: QueueControlSettings,
 	websiteRules: WebsiteRulesSettings,
-	debug: DebugSettings,
 });
 export type SettingsSchema = z.infer<typeof SettingsSchema>;

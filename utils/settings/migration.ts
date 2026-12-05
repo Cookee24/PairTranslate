@@ -1,7 +1,6 @@
 import type { ServicesSettings } from "./def";
 import { SettingsSchema } from "./def";
 import {
-	generateDebugSettings,
 	generateQueueControlSettings,
 	generateTranslateSettings,
 } from "./default";
@@ -48,15 +47,19 @@ type LegacyTranslateSettings = {
 };
 
 /**
- * Prompts used to live in settings. They are static code now, so intermediate
- * migration shapes only need to carry the field opaquely until v4 drops it.
+ * Prompts and debug settings used to live in settings. Intermediate migration
+ * shapes carry those fields opaquely until v4/v5 drop them.
  */
 type WithLegacyPrompts = { prompts?: unknown };
+type WithLegacyDebug = { debug?: unknown };
 
-type SettingsV1 = Omit<SettingsSchema, "debug"> &
-	WithLegacyPrompts & { __v: 1 };
+type SettingsV1 = SettingsSchema &
+	WithLegacyPrompts &
+	WithLegacyDebug & { __v: 1 };
 
-type SettingsV3 = SettingsSchema & WithLegacyPrompts;
+type SettingsV3 = SettingsSchema & WithLegacyPrompts & WithLegacyDebug;
+
+type SettingsV4 = SettingsSchema & WithLegacyDebug;
 
 type LegacySettingsV0 = Omit<SettingsV1, "services"> & {
 	services?: LegacyServices;
@@ -93,6 +96,11 @@ export const migrateSettings = (raw: unknown): SettingsSchema => {
 			version = 4;
 			continue;
 		}
+		if (version === 4) {
+			working = migrateV4ToV5(working as SettingsV4);
+			version = 5;
+			continue;
+		}
 		throw new Error(`Unsupported settings version: ${version}`);
 	}
 
@@ -122,7 +130,6 @@ function migrateV0ToV1(oldSettings: LegacySettingsV0): SettingsV1 {
 function migrateV1ToV2(oldSettings: SettingsV1): SettingsV3 {
 	return {
 		...oldSettings,
-		debug: generateDebugSettings(),
 		__v: 2,
 	};
 }
@@ -139,11 +146,20 @@ function migrateV2ToV3(oldSettings: SettingsV3): SettingsV3 {
 }
 
 /** v4 drops the `prompts` slice; prompts are static code now. */
-function migrateV3ToV4(oldSettings: SettingsV3): SettingsSchema {
+function migrateV3ToV4(oldSettings: SettingsV3): SettingsV4 {
 	const { prompts: _dropped, ...rest } = oldSettings;
 	return {
 		...rest,
 		__v: 4,
+	};
+}
+
+/** v5 drops the removed `debug` slice. */
+function migrateV4ToV5(oldSettings: SettingsV4): SettingsSchema {
+	const { debug: _dropped, ...rest } = oldSettings;
+	return {
+		...rest,
+		__v: 5,
 	};
 }
 

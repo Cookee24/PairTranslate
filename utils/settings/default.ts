@@ -91,16 +91,6 @@ export function generateQueueControlSettings(): s.QueueControlSettings {
 	};
 }
 
-export function generateDebugSettings(): s.DebugSettings {
-	return {
-		verboseLogging: import.meta.env.DEV,
-		traceLlms: false,
-		traceTraditional: false,
-		disableCache: false,
-		simulateLatencyMs: 0,
-	};
-}
-
 /**
  * Generate complete default settings
  */
@@ -112,7 +102,6 @@ export function generateDefaultSettings(): s.SettingsSchema {
 		services: generateServicesSettings(),
 		websiteRules: generateWebsiteRuleSettings(),
 		queue: generateQueueControlSettings(),
-		debug: generateDebugSettings(),
 	};
 }
 

@@ -2,7 +2,6 @@ import { trackDeep } from "@solid-primitives/deep";
 import type { Accessor } from "solid-js";
 import { createEffect, createSignal } from "solid-js";
 import { produce, type StoreSetter, unwrap } from "solid-js/store";
-import { v4 as uuidv4 } from "uuid";
 import type { ServiceSettings, ServicesSettings } from "~/utils/settings";
 
 export interface UseServiceManagementReturn<T extends ServiceSettings> {
@@ -59,7 +58,7 @@ export function useServiceManagement<T extends ServiceSettings>(
 			const [id, _] = e;
 			setServices((data) => ({ ...data, [id]: config }));
 		} else {
-			const newId = uuidv4();
+			const newId = crypto.randomUUID();
 			setServices((data) => ({ ...data, [newId]: config }));
 		}
 	};

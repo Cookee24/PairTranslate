@@ -58,15 +58,7 @@ const queue = () => ({
 	cacheSize: 1000,
 });
 
-const debug = () => ({
-	verboseLogging: false,
-	traceLlms: false,
-	traceTraditional: false,
-	disableCache: false,
-	simulateLatencyMs: 0,
-});
-
-/** A v3 blob, i.e. what an install on the previous release looks like. */
+/** A v3 blob, i.e. what an install on an earlier release looks like. */
 const v3Settings = () => ({
 	__v: 3,
 	basic: basic(),
@@ -74,7 +66,13 @@ const v3Settings = () => ({
 	services: {},
 	queue: queue(),
 	websiteRules: [],
-	debug: debug(),
+	debug: {
+		verboseLogging: false,
+		traceLlms: false,
+		traceTraditional: false,
+		disableCache: false,
+		simulateLatencyMs: 0,
+	},
 	prompts: {
 		"8e6da19e-808e-4696-810c-e1c1fe2cd1fd": {
 			name: "Translate",
@@ -87,24 +85,36 @@ const v3Settings = () => ({
 });
 
 describe("migrateSettings", () => {
-	test("v3 upgrades to the current version and drops prompts", () => {
+	test("v3 upgrades to the current version and drops prompts and debug", () => {
 		const result = migrateSettings(v3Settings());
 		expect(result.__v).toBe(SETTINGS_VERSION);
 		expect(result).not.toHaveProperty("prompts");
+		expect(result).not.toHaveProperty("debug");
 	});
 
 	test("v3 preserves the rest of the settings", () => {
 		const result = migrateSettings(v3Settings());
 		expect(result.translate).toMatchObject({ targetLang: "ja" });
 		expect(result.queue).toMatchObject({ cacheSize: 1000 });
-		expect(result.debug).toMatchObject({ simulateLatencyMs: 0 });
 	});
 
 	test("an already-current blob passes through untouched", () => {
-		const { prompts: _dropped, ...current } = v3Settings();
+		const {
+			prompts: _droppedPrompts,
+			debug: _droppedDebug,
+			...current
+		} = v3Settings();
 		const result = migrateSettings({ ...current, __v: SETTINGS_VERSION });
 		expect(result.__v).toBe(SETTINGS_VERSION);
 		expect(result).not.toHaveProperty("prompts");
+		expect(result).not.toHaveProperty("debug");
+	});
+
+	test("v4 upgrades to v5 and drops debug", () => {
+		const { prompts: _droppedPrompts, ...v4 } = v3Settings();
+		const result = migrateSettings({ ...v4, __v: 4 });
+		expect(result.__v).toBe(SETTINGS_VERSION);
+		expect(result).not.toHaveProperty("debug");
 	});
 
 	test("the full v0 chain completes without prompts", () => {

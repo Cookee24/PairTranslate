@@ -140,73 +140,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		settings.queue.cacheSize,
 	);
 
-	const getCacheEntry = async (key: ArrayBuffer) => {
-		if (settings.debug.disableCache) {
-			return undefined;
-		}
-		return resultCache.get(key);
-	};
-
-	const setCacheEntry = async (key: ArrayBuffer, value: CachedValue) => {
-		if (settings.debug.disableCache) {
-			return;
-		}
-		await resultCache.set(key, value);
-	};
-
-	const applyDebugLatency = async () => {
-		const latency = settings.debug.simulateLatencyMs;
-		if (latency > 0) {
-			await new Promise((resolve) => setTimeout(resolve, latency));
-		}
-	};
-
-	const debugLog = (...args: unknown[]) => {
-		if (!settings.debug.verboseLogging) {
-			return;
-		}
-		console.info("[PairTranslate][Debug]", ...args);
-	};
-
-	const logGroup = (enabled: boolean, label: string, details: () => void) => {
-		if (!enabled) return;
-		console.groupCollapsed(label);
-		try {
-			details();
-		} finally {
-			console.groupEnd();
-		}
-	};
-
-	const preview = (value: string, limit = 160) =>
-		value.length > limit ? `${value.slice(0, limit)}…` : value;
-
-	const traceLlms = (
-		phase: "request" | "response",
-		meta: Record<string, unknown>,
-	) => {
-		logGroup(
-			settings.debug.traceLlms,
-			`[LLM ${phase}] ${meta.model ?? meta.service ?? ""}`,
-			() => {
-				console.log(meta);
-			},
-		);
-	};
-
-	const traceTraditional = (
-		phase: "request" | "response",
-		meta: Record<string, unknown>,
-	) => {
-		logGroup(
-			settings.debug.traceTraditional,
-			`[Traditional ${phase}] ${meta.apiSpec ?? meta.service ?? ""}`,
-			() => {
-				console.log(meta);
-			},
-		);
-	};
-
 	const resolveService = (modelId: string): ServiceSettings => {
 		const service = settings.services[modelId];
 		if (!service) {
@@ -286,15 +219,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			}
 		};
 
-		traceTraditional("request", {
-			service: service.name,
-			apiSpec: service.apiSpec,
-			texts: texts.length,
-			characters: texts.reduce((sum, entry) => sum + entry.length, 0),
-			srcLang,
-			dstLang,
-		});
-
 		const tokenEstimate = estimateTokens(texts);
 		let result: string[];
 		if (SINGLE_TEXT_SERVICES.has(service.apiSpec)) {
@@ -308,12 +232,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			const response = await runOnce(texts);
 			result = response.translatedText;
 		}
-		traceTraditional("response", {
-			service: service.name,
-			apiSpec: service.apiSpec,
-			items: result.length,
-			tokens: tokenEstimate,
-		});
 		return { result, tokens: tokenEstimate };
 	};
 
@@ -326,7 +244,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		signal?: AbortSignal,
 	): StreamRunner => {
 		return async () => {
-			await applyDebugLatency();
 			signal?.throwIfAborted();
 
 			const texts = toTextArray(payload);
@@ -385,13 +302,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		const promptCtx = buildPromptContext(ctx, textPayload, srcLang, dstLang);
 		const messages = buildMessages(def, promptCtx);
 
-		traceLlms("request", {
-			service: service.name,
-			model: service.model ?? "(unset)",
-			stream: false,
-			snippet: preview(messages.at(-1)?.content ?? ""),
-		});
-
 		let response: Awaited<ReturnType<typeof client.chat>>;
 		try {
 			response = await client.chat(
@@ -419,23 +329,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			);
 		}
 
-		traceLlms("response", {
-			service: service.name,
-			model: service.model ?? "(unset)",
-			stream: false,
-			snippet:
-				typeof output === "string"
-					? preview(output)
-					: Array.isArray(output)
-						? `array(${output.length})`
-						: typeof output,
-			tokens:
-				response.usage?.totalTokens ??
-				response.usage?.completionTokens ??
-				response.usage?.promptTokens ??
-				0,
-		});
-
 		return {
 			result: output,
 			tokens: response.usage?.totalTokens ?? response.usage?.promptTokens ?? 0,
@@ -454,19 +347,12 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		signal?: AbortSignal,
 	): StreamRunner => {
 		return async () => {
-			await applyDebugLatency();
 			signal?.throwIfAborted();
 
 			const client = ensureLLMClient(modelId, service);
 			const promptCtx = buildPromptContext(ctx, textPayload, srcLang, dstLang);
 			const messages = buildMessages(def, promptCtx);
 			const request = createChatRequest(service, messages, { stream: true });
-			traceLlms("request", {
-				service: service.name,
-				model: service.model ?? "(unset)",
-				stream: true,
-				snippet: preview(messages.at(-1)?.content ?? ""),
-			});
 
 			const { promise: completion, resolve: resolveCompletion } =
 				Promise.withResolvers<number>();
@@ -484,13 +370,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 								if (next.value.reasoning) {
 									yield { reasoning: next.value.reasoning };
 								}
-								traceLlms("response", {
-									service: service.name,
-									model: service.model ?? "(unset)",
-									stream: true,
-									tokens: next.value.usage?.completionTokens ?? 0,
-									reasoningChars: next.value.reasoning?.length ?? 0,
-								});
 								resolveCompletion(next.value.usage?.completionTokens ?? 0);
 								return;
 							}
@@ -544,17 +423,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		);
 		let thinCacheState: ThinCacheState | undefined;
 
-		debugLog("unary/start", {
-			modelId,
-			promptId,
-			payloadType: Array.isArray(text) ? "array" : typeof text,
-			payloadSize: Array.isArray(text)
-				? text.length
-				: typeof text === "string"
-					? text.length
-					: 0,
-		});
-
 		if (options.cleanCache && !supportsThinCache) {
 			await resultCache.del(cacheKey);
 		}
@@ -583,7 +451,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 				cacheState.missing = payloadArray.map((_, index) => index);
 			} else {
 				const cachedEntries = await Promise.all(
-					entryKeys.map((key) => getCacheEntry(key)),
+					entryKeys.map((key) => resultCache.get(key)),
 				);
 				cachedEntries.forEach((entry, index) => {
 					if (entry && typeof entry.output === "string") {
@@ -594,13 +462,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 				});
 				if (cacheState.missing.length === 0) {
 					const cachedValue = cacheState.values.slice() as string[];
-					await applyDebugLatency();
-					debugLog("unary/cache-hit", {
-						modelId,
-						promptId,
-						type: "thin",
-						entries: cachedValue.length,
-					});
 					return {
 						value: {
 							output: cachedValue,
@@ -611,14 +472,8 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 				}
 			}
 		} else if (!options.cleanCache) {
-			const cached = await getCacheEntry(cacheKey);
+			const cached = await resultCache.get(cacheKey);
 			if (cached) {
-				await applyDebugLatency();
-				debugLog("unary/cache-hit", {
-					modelId,
-					promptId,
-					type: "full",
-				});
 				return {
 					value: cached,
 					completionTokens: 0,
@@ -707,7 +562,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 								"Thin cache entry missing expected translation result.",
 							);
 						}
-						await setCacheEntry(thinCacheState.keys[index], {
+						await resultCache.set(thinCacheState.keys[index], {
 							output: value,
 						});
 					})(),
@@ -716,19 +571,11 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 		}
 
 		if (!supportsThinCache) {
-			await setCacheEntry(cacheKey, {
+			await resultCache.set(cacheKey, {
 				output: finalValue,
 				reasoning,
 			});
 		}
-		await applyDebugLatency();
-		debugLog("unary/complete", {
-			modelId,
-			promptId,
-			stream: false,
-			completionTokens,
-			reasoning: Boolean(reasoning),
-		});
 		return {
 			value: {
 				output: finalValue,
@@ -773,11 +620,6 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			const def = service.type === "llm" ? resolvePrompt(promptId) : undefined;
 			const normalized = def ? normalizeInput(def.input, payload) : payload;
 
-			debugLog("stream/start", {
-				modelId,
-				promptId,
-				cleanCache: Boolean(options.cleanCache),
-			});
 			return (async function* () {
 				const cacheKey = await computeCacheKey(
 					promptId,
@@ -790,14 +632,9 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 				if (options.cleanCache) {
 					await resultCache.del(cacheKey);
 				} else {
-					const cached = await getCacheEntry(cacheKey);
+					const cached = await resultCache.get(cacheKey);
 					const cachedValue = cached?.output;
 					if (cachedValue !== undefined) {
-						await applyDebugLatency();
-						debugLog("stream/cache-hit", {
-							modelId,
-							promptId,
-						});
 						yield {
 							content:
 								typeof cachedValue === "string"
@@ -852,23 +689,17 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 						// Cache the raw text, not a parsed value: cache hits are replayed
 						// as stream chunks, and callers parse the accumulated string
 						// themselves. `def.parse` runs only on the unary path.
-						await setCacheEntry(cacheKey, {
+						await resultCache.set(cacheKey, {
 							output: translationAggregate,
 							reasoning: reasoningAggregate || undefined,
 						});
 					} else if (traditionalResult) {
-						await setCacheEntry(cacheKey, {
+						await resultCache.set(cacheKey, {
 							output: Array.isArray(payload)
 								? traditionalResult
 								: traditionalResult[0],
 						});
 					}
-					debugLog("stream/complete", {
-						modelId,
-						promptId,
-						aggregatedSize: translationAggregate.length,
-						reasoningSize: reasoningAggregate.length,
-					});
 				} finally {
 					if (signal?.aborted) {
 						// @ts-expect-error This is fine, since no one is using the value.

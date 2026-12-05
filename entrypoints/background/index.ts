@@ -27,8 +27,6 @@ export default defineBackground(() => {
 		const dictionaryService = createDictionaryService();
 
 		const clientImpl: Server<AllServices> = {
-			ping: async () => "pong",
-
 			unary: translateService.unary,
 			stream: translateService.stream,
 			clearCache: translateService.clearCache,

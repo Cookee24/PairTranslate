@@ -13,7 +13,6 @@ traditionalServices = "Traduction Traditionnelle"
 websiteRules = "Règles de Sites Web"
 advanced = "Paramètres Avancés"
 about = "À Propos"
-debug = "Paramètres de Débogage"
 website = "Site Web"
 
 [popup.navigation]
@@ -404,9 +403,6 @@ thirdPartyNote = "Remarque : Les utilisateurs doivent fournir leurs propres clé
 footer = "Fait avec ❤️ pour les apprenants de langues et la navigation Web multilingue"
 extensionName = "PairTranslate"
 extensionVersion = "0.0.0"
-debugIconLabel = "Icône PairTranslate"
-debugTapHint = "Appuyez sur l'icône $1 fois de plus pour déverrouiller les Paramètres de Débogage."
-debugUnlocked = "Paramètres de Débogage déverrouillés — faites défiler vers le bas pour explorer les nouveaux outils."
 
 [settings.about.featuresList]
 _1 = "Support de plusieurs services LLM (OpenAI, Anthropic, Gemini, etc.)"
@@ -424,29 +420,6 @@ _4 = "Microsoft Bing Translate"
 _5 = "API Google Translate"
 _6 = "Autres services compatibles OpenAI"
 
-[settings.debug]
-title = "Paramètres de Débogage"
-description = "Inspectez l'instrumentation, basculez les diagnostics détaillés et exécutez des contrôles de cohérence lors du dépannage des problèmes de traduction."
-verboseLogging = "Forcer le journalisation détaillée"
-verboseLoggingDesc = "Toujours consigner les appels RPC et les événements du cycle de vie de traduction, même dans les compilations de production."
-traceLlms = "Tracer les Demandes LLM"
-traceLlmsDesc = "Émettre des invites et des complétions désinfectées pour chaque demande LLM afin que vous puissiez inspecter les charges utiles générées."
-traceTraditional = "Tracer les Appels d'API Traditionnels"
-traceTraditionalDesc = "Consigner les métadonnées de demande chaque fois que les traducteurs de Microsoft, Google ou autres REST sont invoqués."
-disableCache = "Désactiver le Cache de Traduction"
-disableCacheDesc = "Contourner le cache de traduction pour que chaque demande atteigne immédiatement le service en amont."
-simulateLatency = "Simuler la Latence de Réponse (ms)"
-simulateLatencyDesc = "Retarder les réponses du traducteur par ce nombre de millisecondes pour simuler des réseaux lents ou instables."
-simulateLatencyPlaceholder = "ex. 250"
-actionsTitle = "Diagnostiques"
-exportSettings = "Télécharger l'Instantané des Paramètres"
-exportSettingsDesc = "Enregistrer le JSON de paramètres actuel à joindre aux rapports de bogues."
-exportQueues = "Télécharger l'Instantané de la File d'Attente"
-exportQueuesDesc = "Capturer la profondeur de file d'attente en direct et le débit pour chaque service configuré."
-pingBackground = "Pinger le Travailleur de Fond"
-pingBackgroundDesc = "Vérifier que le script de fond est actif et prêt à accepter les appels RPC."
-clearRpcCache = "Réinitialiser le Cache de Traduction"
-clearRpcCacheDesc = "Effacer les entrées de traduction en cache sans modifier les paramètres enregistrés."
 
 # Action Items (for content scripts)
 

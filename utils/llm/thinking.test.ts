@@ -55,13 +55,6 @@ test("settings schema accepts missing and configured thinkingBudget", () => {
 			cacheSize: 1000,
 		},
 		websiteRules: [],
-		debug: {
-			verboseLogging: false,
-			traceLlms: false,
-			traceTraditional: false,
-			disableCache: false,
-			simulateLatencyMs: 0,
-		},
 	});
 	expect(withoutThinkingBudget.success).toBe(true);
 

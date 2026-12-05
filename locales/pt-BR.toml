@@ -13,7 +13,6 @@ traditionalServices = "Tradução Tradicional"
 websiteRules = "Regras de Site"
 advanced = "Configurações Avançadas"
 about = "Sobre"
-debug = "Configurações de Depuração"
 website = "Site"
 
 [popup.navigation]
@@ -404,9 +403,6 @@ thirdPartyNote = "Nota: Os usuários devem fornecer suas próprias chaves de API
 footer = "Feito com ❤️ para aprendizes de idiomas e navegação web multilíngue"
 extensionName = "PairTranslate"
 extensionVersion = "0.0.0"
-debugIconLabel = "Ícone PairTranslate"
-debugTapHint = "Toque no ícone mais $1 vezes para desbloquear Configurações de Depuração."
-debugUnlocked = "Configurações de Depuração desbloqueadas — role para baixo para explorar as novas ferramentas."
 
 [settings.about.featuresList]
 _1 = "Suporte para múltiplos serviços LLM (OpenAI, Anthropic, Gemini, etc.)"
@@ -424,29 +420,6 @@ _4 = "Microsoft Bing Translate"
 _5 = "API Google Translate"
 _6 = "Outros serviços compatíveis com OpenAI"
 
-[settings.debug]
-title = "Configurações de Depuração"
-description = "Inspecione instrumentação, alterne diagnósticos detalhados e execute verificações de sanidade ao solucionar problemas de tradução."
-verboseLogging = "Forçar registro detalhado"
-verboseLoggingDesc = "Sempre registrar chamadas RPC e eventos do ciclo de vida de tradução, mesmo em compilações de produção."
-traceLlms = "Rastrear Solicitações LLM"
-traceLlmsDesc = "Emitir prompts e conclusões desinfectadas para cada solicitação LLM para que você possa inspecionar cargas úteis geradas."
-traceTraditional = "Rastrear Chamadas de API Tradicional"
-traceTraditionalDesc = "Registrar metadados de solicitação sempre que tradutores de Microsoft, Google ou outros REST forem invocados."
-disableCache = "Desabilitar Cache de Tradução"
-disableCacheDesc = "Contornar o cache de tradução para que cada solicitação chegue imediatamente ao serviço upstream."
-simulateLatency = "Simular Latência de Resposta (ms)"
-simulateLatencyDesc = "Atrasar respostas do tradutor por esse número de milissegundos para simular redes lentas ou instáveis."
-simulateLatencyPlaceholder = "ex. 250"
-actionsTitle = "Diagnósticos"
-exportSettings = "Baixar Snapshot de Configurações"
-exportSettingsDesc = "Salve o JSON de configurações atual para anexar a relatórios de bugs."
-exportQueues = "Baixar Snapshot de Fila"
-exportQueuesDesc = "Capture a profundidade de fila ao vivo e a taxa de transferência para cada serviço configurado."
-pingBackground = "Fazer Ping no Worker de Fundo"
-pingBackgroundDesc = "Verifique se o script de fundo está ativo e pronto para aceitar chamadas RPC."
-clearRpcCache = "Redefinir Cache de Tradução"
-clearRpcCacheDesc = "Limpar entradas de tradução em cache sem modificar suas configurações salvas."
 
 # Action Items (for content scripts)
 

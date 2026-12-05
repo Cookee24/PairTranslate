@@ -13,7 +13,6 @@ traditionalServices = "Traditionelle Übersetzung"
 websiteRules = "Website-Regeln"
 advanced = "Erweiterte Einstellungen"
 about = "Über"
-debug = "Debug-Einstellungen"
 website = "Website"
 
 [popup.navigation]
@@ -404,9 +403,6 @@ thirdPartyNote = "Hinweis: Benutzer müssen ihre eigenen API-Schlüssel für die
 footer = "Mit ❤️ für Sprachlerner und mehrsprachiges Webbrowsing gemacht"
 extensionName = "PairTranslate"
 extensionVersion = "0.0.0"
-debugIconLabel = "PairTranslate-Symbol"
-debugTapHint = "Tippen Sie $1 Mal mehr auf das Symbol, um Debug-Einstellungen freizuschalten."
-debugUnlocked = "Debug-Einstellungen entsperrt — scrollen Sie nach unten, um die neuen Tools zu erkunden."
 
 [settings.about.featuresList]
 _1 = "Unterstützung für mehrere LLM-Dienste (OpenAI, Anthropic, Gemini, etc.)"
@@ -424,29 +420,6 @@ _4 = "Microsoft Bing Translate"
 _5 = "Google Translate API"
 _6 = "Andere OpenAI-kompatible Dienste"
 
-[settings.debug]
-title = "Debug-Einstellungen"
-description = "Inspektieren Sie die Instrumentierung, schalten Sie ausführliche Diagnosen um und führen Sie Plausibilitätsprüfungen durch, um Übersetzungsprobleme zu beheben."
-verboseLogging = "Ausführliche Protokollierung erzwingen"
-verboseLoggingDesc = "RPC-Aufrufe und Übersetzungslebenszyklus-Ereignisse immer protokollieren, auch in Produktions-Builds."
-traceLlms = "LLM-Anfragen verfolgen"
-traceLlmsDesc = "Bereinigte Eingabeaufforderungen und Vervollständigungen für jede LLM-Anfrage ausgeben, um generierte Nutzlasten zu inspizieren."
-traceTraditional = "Traditionelle API-Aufrufe verfolgen"
-traceTraditionalDesc = "Anfragemetadaten protokollieren, wenn Microsoft-, Google- oder andere REST-Übersetzer aufgerufen werden."
-disableCache = "Übersetzungs-Cache deaktivieren"
-disableCacheDesc = "Übersetzungs-Cache umgehen, damit jede Anfrage den vorgelagerten Dienst sofort erreicht."
-simulateLatency = "Antwortverzögerung simulieren (ms)"
-simulateLatencyDesc = "Übersetzer-Antworten um diese Anzahl von Millisekunden verzögern, um langsame oder instabile Netzwerke zu simulieren."
-simulateLatencyPlaceholder = "z.B. 250"
-actionsTitle = "Diagnose"
-exportSettings = "Einstellungs-Snapshot herunterladen"
-exportSettingsDesc = "Speichern Sie das aktuelle Einstellungs-JSON zum Anhängen an Fehlermeldungen."
-exportQueues = "Warteschlangen-Snapshot herunterladen"
-exportQueuesDesc = "Live-Warteschlangen-Tiefe und Durchsatz für jeden konfigurierten Dienst erfassen."
-pingBackground = "Hintergrund-Worker pingen"
-pingBackgroundDesc = "Überprüfen Sie, dass das Hintergrund-Skript aktiv ist und bereit ist, RPC-Aufrufe zu akzeptieren."
-clearRpcCache = "Übersetzungs-Cache zurücksetzen"
-clearRpcCacheDesc = "Cached Übersetzungseinträge löschen, ohne Ihre gespeicherten Einstellungen zu ändern."
 
 # Action Items (for content scripts)
 

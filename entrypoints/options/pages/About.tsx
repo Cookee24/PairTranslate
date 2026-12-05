@@ -1,41 +1,24 @@
 import { Code, ExternalLink } from "lucide-solid";
-import { type Accessor, Show } from "solid-js";
 import { browser } from "#imports";
-import { Button } from "~/components/Button";
 import { SettingsCard } from "~/components/settings/SettingsCard";
 import { t } from "~/utils/i18n";
 
 interface AboutProps {
 	navId: string;
-	onRevealDebug?: () => void;
-	debugVisible?: Accessor<boolean>;
-	debugTapsRemaining?: Accessor<number>;
 }
 
 const APP_ICON_URL = browser.runtime.getURL("/icons/128.png");
 
 export default (props: AboutProps) => {
 	const extensionName = t("settings.about.extensionName");
-	const debugVisible = () => props.debugVisible?.() ?? false;
 
 	return (
 		<SettingsCard navId={props.navId} title={t("settings.about.title")}>
 			<div class="space-y-6">
 				<div class="text-center">
-					<Button
-						type="button"
-						variant="ghost"
-						onClick={() => props.onRevealDebug?.()}
-						class="btn-circle mx-auto mb-4 h-20 w-20 border border-base-300/60 bg-base-50 shadow"
-						aria-label={t("settings.about.debugIconLabel")}
-					>
-						<img src={APP_ICON_URL} alt={t("settings.about.debugIconLabel")} />
-					</Button>
-					<Show when={debugVisible()}>
-						<p class="text-xs font-semibold text-success">
-							{t("settings.about.debugUnlocked")}
-						</p>
-					</Show>
+					<div class="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full border border-base-300/60 bg-base-50 shadow">
+						<img src={APP_ICON_URL} alt={extensionName} />
+					</div>
 					<h2 class="mb-2 text-2xl font-bold">{extensionName}</h2>
 					<p class="text-base-content/70">
 						{t("settings.about.version")}{" "}

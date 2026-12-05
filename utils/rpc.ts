@@ -5,10 +5,6 @@ import type { PromptId } from "./prompt/id";
 import type { RpcService } from "./rpc/factory";
 import type { TranslateContext, TranslateQueueStatus } from "./types";
 
-export interface CoreService extends RpcService {
-	ping(): Promise<string>;
-}
-
 export interface TranslateService extends RpcService {
 	unary(
 		ctx: TranslateContext,
@@ -47,8 +43,7 @@ export interface DictionaryService extends RpcService {
 }
 
 export interface AllServices
-	extends CoreService,
-		TranslateService,
+	extends TranslateService,
 		StyleService,
 		MatchService,
 		DictionaryService {}

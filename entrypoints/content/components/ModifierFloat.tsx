@@ -173,7 +173,10 @@ export default (props: Props) => {
 			window.addEventListener("mouseup", handleMouseUp);
 			window.addEventListener("mousemove", handleMouseMove);
 			window.addEventListener("blur", handleBlur);
-			window.addEventListener("keydown", handleOtherKeys, { passive: true });
+			window.addEventListener("keydown", handleOtherKeys, {
+				capture: true,
+				passive: true,
+			});
 			onCleanup(() => {
 				// If mouse is never clicked (just modifier key pressed), do a point selection
 				if (!isDragging() && !noTriggerOnRelease && allowPointSelection) {
@@ -190,7 +193,9 @@ export default (props: Props) => {
 				window.removeEventListener("mouseup", handleMouseUp);
 				window.removeEventListener("mousemove", handleMouseMove);
 				window.removeEventListener("blur", handleBlur);
-				window.removeEventListener("keydown", handleOtherKeys);
+				window.removeEventListener("keydown", handleOtherKeys, {
+					capture: true,
+				});
 			});
 		}
 	});

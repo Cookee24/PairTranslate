@@ -13,7 +13,6 @@ traditionalServices = "傳統翻譯"
 websiteRules = "網站規則"
 advanced = "高級設置"
 about = "關於"
-debug = "調試設置"
 website = "網站"
 
 [popup.navigation]
@@ -404,9 +403,6 @@ thirdPartyNote = "注意：用戶必須為這些服務提供自己的 API 密鑰
 footer = "用 ❤️ 為語言學習者和多語言網頁瀏覽而製作"
 extensionName = "PairTranslate"
 extensionVersion = "0.0.0"
-debugIconLabel = "PairTranslate 圖標"
-debugTapHint = "再點擊 $1 次即可解鎖調試設置。"
-debugUnlocked = "已解鎖調試設置，向下滾動即可查看。"
 
 [settings.about.featuresList]
 _1 = "支持多種 LLM 服務（OpenAI、Anthropic、Gemini 等）"
@@ -424,29 +420,6 @@ _4 = "微軟必應翻譯"
 _5 = "谷歌翻譯 API"
 _6 = "及其他 OpenAI 兼容服務"
 
-[settings.debug]
-title = "調試設置"
-description = "在排查問題時查看內部狀態、開啟詳細日誌，並運行翻譯服務自檢。"
-verboseLogging = "強制詳細日誌"
-verboseLoggingDesc = "即使在生產環境也始終輸出 RPC 與翻譯生命週期日誌。"
-traceLlms = "跟蹤 LLM 請求"
-traceLlmsDesc = "為每個 LLM 請求輸出脫敏後的提示與響應，便於分析。"
-traceTraditional = "跟蹤傳統 API 調用"
-traceTraditionalDesc = "當調用微軟、谷歌等傳統翻譯服務時記錄請求元數據。"
-disableCache = "禁用翻譯緩存"
-disableCacheDesc = "繞過翻譯結果緩存，讓每次請求都直接訪問上游服務。"
-simulateLatency = "模擬響應延遲（毫秒）"
-simulateLatencyDesc = "在返回結果前增加指定毫秒的延時，用於模擬慢速或不穩定的網絡。"
-simulateLatencyPlaceholder = "例如 250"
-actionsTitle = "診斷工具"
-exportSettings = "下載設置快照"
-exportSettingsDesc = "導出當前設置 JSON，方便在提交問題時附帶。"
-exportQueues = "下載隊列快照"
-exportQueuesDesc = "捕獲所有配置服務的實時隊列深度與吞吐。"
-pingBackground = "Ping 後台進程"
-pingBackgroundDesc = "確認後台腳本仍然存活並可以響應。"
-clearRpcCache = "重置翻譯緩存"
-clearRpcCacheDesc = "僅清空翻譯緩存，不會修改你的其他設置。"
 
 # Action Items (for content scripts)
 
