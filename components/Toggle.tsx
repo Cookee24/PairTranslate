@@ -1,84 +1,57 @@
-import { type Component, type JSX, splitProps } from "solid-js";
-import { tv, type VariantProps } from "tailwind-variants";
-import { cn } from "~/utils/cn";
-
-const toggleVariants = tv({
-	base: "toggle",
-	variants: {
-		variant: {
-			primary: "toggle-primary",
-			secondary: "toggle-secondary",
-			accent: "toggle-accent",
-			info: "toggle-info",
-			success: "toggle-success",
-			warning: "toggle-warning",
-			error: "toggle-error",
-		},
-		size: {
-			xl: "toggle-xl",
-			lg: "toggle-lg",
-			md: "toggle-md",
-			sm: "toggle-sm",
-			xs: "toggle-xs",
-		},
-		error: {
-			true: "toggle-error",
-		},
-	},
-});
+import type { JSX } from "@solidjs/web";
+import { createUniqueId, omit, Show } from "solid-js";
 
 export interface ToggleProps
-	extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "size">,
-		VariantProps<typeof toggleVariants> {
-	label?: string;
-	helperText?: string;
+	extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
+	label?: JSX.Element;
+	hint?: JSX.Element;
+	size?: "sm" | "md";
+	variant?: "accent" | "success" | "danger";
 }
 
-export const Toggle: Component<ToggleProps> = (props) => {
-	const [local, inputProps] = splitProps(props, [
-		"size",
-		"variant",
-		"label",
-		"helperText",
-		"error",
-		"class",
-	]);
+export const Toggle = (props: ToggleProps) => {
+	const rest = omit(props, "label", "hint", "size", "variant", "id", "class");
+	const generatedId = createUniqueId();
+	const inputId = () => props.id ?? generatedId;
 
-	const toggleClasses = () =>
-		cn(
-			toggleVariants({
-				variant: local.variant,
-				size: local.size,
-				error: !!local.error,
-			}),
-			local.class,
-			"mx-2",
-		);
+	const ToggleControl = () => (
+		<input
+			{...rest}
+			id={inputId()}
+			type="checkbox"
+			role="switch"
+			aria-checked={props.checked ? "true" : "false"}
+			class={[
+				"pt-toggle",
+				props.size === "sm" ? "pt-toggle--sm" : undefined,
+				props.variant && props.variant !== "accent"
+					? `pt-toggle--${props.variant}`
+					: undefined,
+				props.class,
+			]}
+		/>
+	);
 
-	if (local.label || local.helperText || local.error) {
-		return (
-			<div class="form-control">
-				<label class="label cursor-pointer w-full">
-					<span class="label-text">{local.label}</span>
-					<div class="flex-1" />
-					<input {...inputProps} type="checkbox" class={toggleClasses()} />
-				</label>
-				{(local.helperText || local.error) && (
-					<>
-						<br />
-						<span
-							class={cn(
-								"label label-text-alt text-wrap",
-								local.error && "text-error",
-							)}
-						>
-							{local.error || local.helperText}
-						</span>
-					</>
-				)}
+	return (
+		<Show when={props.label || props.hint} fallback={<ToggleControl />}>
+			<div
+				class={[
+					"pt-check-row",
+					{ "pt-check-row--disabled": Boolean(props.disabled) },
+				]}
+			>
+				<div class="pt-check-row__text">
+					<Show when={props.label}>
+						<label class="pt-check-row__label" for={inputId()}>
+							{props.label}
+						</label>
+					</Show>
+					<Show when={props.hint}>
+						<span class="pt-check-row__hint">{props.hint}</span>
+					</Show>
+				</div>
+				<ToggleControl />
 			</div>
-		);
-	}
-
-	return <input {...inputProps} type="checkbox" class={toggleClasses()} />;
+		</Show>
+	);
 };

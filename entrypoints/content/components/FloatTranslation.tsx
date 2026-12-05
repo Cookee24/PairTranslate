@@ -1,287 +1,314 @@
 import {
 	BookOpen,
-	BookText,
-	Brain,
 	Cpu,
+	FileText,
 	Languages,
-	Newspaper,
+	Lightbulb,
 	RotateCcw,
-	ScrollText,
-} from "lucide-solid";
-import type { JSX } from "solid-js";
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	Index,
-	Show,
-	splitProps,
-} from "solid-js";
+} from "@lucide/solid";
+import type { JSX } from "@solidjs/web";
+import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { Button } from "~/components/Button";
 import Dict from "~/components/Dict";
-import { Loading } from "~/components/Loading";
 import { MdStyled } from "~/components/MD";
 import { ScrollableReasoning } from "~/components/Reasoning";
-import { createAnimatedAppearance } from "~/hooks/animation";
 import { createDictionary } from "~/hooks/dictionary";
 import { useSettings } from "~/hooks/settings";
 import { createTranslation } from "~/hooks/translation";
-import { cn } from "~/utils/cn";
 import { t } from "~/utils/i18n";
 import { autoParseJson, jsonAutocomplete } from "~/utils/json-autocomplete";
 import { getPageContext } from "~/utils/page-context";
 import type { ExplainOutput } from "~/utils/prompt";
 import type { TextContext } from "~/utils/types";
+import { Loading as ContentLoading } from "./Loading";
 
-interface Props extends JSX.HTMLAttributes<HTMLDivElement> {
-	textContext: TextContext;
+export interface FloatTranslationProps {
 	mode: "translate" | "explain";
+	textContext: TextContext;
 }
 
-export default (props: Props) => {
-	const [local, rest] = splitProps(props, ["class", "textContext", "mode"]);
-
-	return (
-		<div class={cn("w-full h-full", local.class)} {...rest}>
-			<div class="align-middle font-mono text-sm h-24 whitespace-break-spaces overflow-y-auto no-scrollbar">
-				<span>{props.textContext.surr?.before}</span>
-				<span
-					class="font-bold bg-accent text-accent-content"
-					ref={(ref) => {
-						setTimeout(() => {
-							ref.scrollIntoView({ behavior: "smooth", block: "center" });
-						}, 300);
-					}}
-				>
-					{props.textContext.text}
-				</span>
-				<span>{props.textContext.surr?.after}</span>
-			</div>
-			{local.mode === "translate" ? (
-				<Translate textContext={local.textContext} />
-			) : (
-				<Explain textContext={local.textContext} />
-			)}
+const ContextStrip = (props: { context: TextContext }) => (
+	<Show when={props.context.surr?.before || props.context.surr?.after}>
+		<div class="pt-context-strip">
+			<Show when={props.context.surr?.before}>
+				{(before) => <span>{before()} </span>}
+			</Show>
+			<mark class="pt-context-strip__focus">{props.context.text}</mark>
+			<Show when={props.context.surr?.after}>
+				{(after) => <span> {after()}</span>}
+			</Show>
 		</div>
-	);
-};
+	</Show>
+);
 
-const Explain = (props: { textContext: TextContext }) => {
+const ExplainSection = (props: {
+	title: string;
+	icon: JSX.Element;
+	children: JSX.Element;
+}) => (
+	<section class="pt-float-section">
+		<div class="pt-float-section__title">
+			{props.icon}
+			<span>{props.title}</span>
+		</div>
+		{props.children}
+	</section>
+);
+
+const TranslateModeView = (props: { textContext: TextContext }) => {
 	const { settings } = useSettings();
-	const [data, retry] = createTranslation(() => props.textContext.text, {
-		promptId: "explain",
-		modelId: () => settings.translate.floatingExplainModel,
+
+	const modelId = createMemo(
+		() =>
+			settings.translate.floatingTranslateModel ??
+			settings.translate.inTextTranslateModel,
+	);
+
+	const modelName = createMemo(() => {
+		const id = modelId();
+		return id ? settings.services[id]?.name : undefined;
+	});
+
+	const translation = createTranslation(() => props.textContext.text, {
+		stream: true,
+		promptId: "translate",
+		modelId,
 		srcLang: () => settings.translate.sourceLang,
 		dstLang: () => settings.translate.targetLang,
 		ctx: () => ({
-			surr: props.textContext.surr,
 			page: getPageContext(),
+			surr: props.textContext.surr,
 		}),
-		stream: true,
 	});
-	const [completeData, setCompleteData] =
-		createSignal<Partial<ExplainOutput> | null>(null);
-
-	createEffect(() => {
-		const result = data();
-		if (!result) return;
-
-		setCompleteData(
-			(prev) =>
-				autoParseJson<Partial<ExplainOutput>>(jsonAutocomplete(result)) || prev,
-		);
-	});
-
-	const dict = createDictionary(() => props.textContext.text);
-
-	const currentModelName = createMemo(
-		() =>
-			settings.services[settings.translate.floatingExplainModel ?? ""]?.name ||
-			"",
-	);
 
 	return (
-		<div class="p-2 py-4 space-y-2">
-			<Show when={dict()?.[0]}>
-				{(entry) => (
-					<ExplainSection
-						title={t("floatingTranslator.sections.dictionary")}
-						icon={<BookOpen size={16} />}
-					>
-						<Dict {...entry()} />
-					</ExplainSection>
-				)}
-			</Show>
-			<Show when={data.reasoning}>
-				{(reasoning) => (
-					<ExplainSection
-						title={t("floatingTranslator.sections.reasoning")}
-						icon={<Brain size={16} />}
-					>
-						<ScrollableReasoning text={reasoning() || ""} />
-					</ExplainSection>
-				)}
-			</Show>
-			<Show when={completeData()?.context_explanation}>
-				{(data) => (
-					<ExplainSection
-						title={t("floatingTranslator.sections.contextExplanation")}
-						icon={<Newspaper size={16} />}
-					>
-						<MdStyled text={data()} />
-					</ExplainSection>
-				)}
-			</Show>
-			<Show when={completeData()?.text_explanation}>
-				{(data) => (
-					<ExplainSection
-						title={t("floatingTranslator.sections.textExplanation")}
-						icon={<ScrollText size={16} />}
-					>
-						<MdStyled text={data()} />
-					</ExplainSection>
-				)}
-			</Show>
-			<Show when={completeData()?.examples}>
-				{(data) => (
-					<ExplainSection
-						title={t("floatingTranslator.sections.examples")}
-						icon={<BookText size={16} />}
-					>
-						<ul class="list space-y-2">
-							<Index each={data()}>
-								{(item, index) => (
-									<li class="list-item bg-base-200 p-2 rounded-box">
-										<Badge class="mb-1" size="xs">
-											{index + 1}
-										</Badge>
-										<MdStyled text={item().text} />
-										<MdStyled text={item().translation} />
-									</li>
-								)}
-							</Index>
-						</ul>
-					</ExplainSection>
-				)}
-			</Show>
-			<div class="w-full flex items-center justify-end mt-2 gap-2">
-				{data.error && (
-					<span class=" font-mono text-xs text-error">
-						{data.error.message}
-					</span>
-				)}
-				<Cpu size={12} />
-				<span class="mr-4 text-xs text-base-content/60 max-w-32 truncate">
-					{currentModelName()}
-				</span>
-				<Button
-					size="sm"
-					onClick={() => {
-						setCompleteData(null);
-						retry();
-					}}
-					disabled={data.loading || data.streaming}
-				>
-					{data.len !== null && data.streaming ? (
-						<>
-							<Loading size="xs" />
-							{data.len}
-						</>
-					) : (
-						<>
-							<RotateCcw size={12} />
-							<span>{t("common.retry")}</span>
-						</>
+		<div class="pt-float-content">
+			<ContextStrip context={props.textContext} />
+
+			<ExplainSection
+				title={t("floatingTranslator.sections.translation")}
+				icon={<Languages size={14} strokeWidth={1.75} aria-hidden="true" />}
+			>
+				<Show when={translation.reasoning()}>
+					{(reasoning) => (
+						<ScrollableReasoning
+							text={reasoning()}
+							defaultOpen={false}
+							streaming={translation.reasoningStreaming()}
+						/>
 					)}
+				</Show>
+
+				<Show when={translation.data()}>
+					{(output) => <MdStyled text={output()} />}
+				</Show>
+
+				<Show when={translation.loading() || Boolean(translation.error())}>
+					<ContentLoading
+						len={translation.len()}
+						error={translation.error()?.message}
+					/>
+				</Show>
+			</ExplainSection>
+
+			<div class="pt-float-footer">
+				<span class="pt-float-model pt-truncate">
+					<Show when={modelName()}>
+						{(name) => (
+							<>
+								<Cpu size={12} strokeWidth={1.75} aria-hidden="true" />
+								<span class="pt-truncate">{name()}</span>
+							</>
+						)}
+					</Show>
+				</span>
+
+				<Button
+					size="xs"
+					variant={translation.error() ? "danger" : "ghost"}
+					disabled={translation.loading()}
+					onClick={() => translation.retry()}
+				>
+					<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
+					<span>{t("common.retry")}</span>
 				</Button>
 			</div>
 		</div>
 	);
 };
 
-const Translate = (props: { textContext: TextContext }) => {
+const ExplainModeView = (props: { textContext: TextContext }) => {
 	const { settings } = useSettings();
-	const [data, retry] = createTranslation(() => props.textContext.text, {
-		promptId: "translate",
-		modelId: () => settings.translate.floatingTranslateModel,
+
+	const modelId = createMemo(
+		() =>
+			settings.translate.floatingExplainModel ??
+			settings.translate.floatingTranslateModel ??
+			settings.translate.inTextTranslateModel,
+	);
+
+	const modelName = createMemo(() => {
+		const id = modelId();
+		return id ? settings.services[id]?.name : undefined;
+	});
+
+	const dictionary = createDictionary(() => {
+		const word = props.textContext.text.trim();
+		if (!word || /\s/.test(word) || word.length > 48) return "";
+		return word;
+	});
+
+	const explainTx = createTranslation(() => props.textContext.text, {
+		stream: true,
+		promptId: "explain",
+		modelId,
 		srcLang: () => settings.translate.sourceLang,
 		dstLang: () => settings.translate.targetLang,
 		ctx: () => ({
-			surr: props.textContext.surr,
 			page: getPageContext(),
+			surr: props.textContext.surr,
 		}),
-		stream: true,
 	});
 
-	const currentModelName = createMemo(
-		() =>
-			settings.services[settings.translate.floatingTranslateModel ?? ""]
-				?.name || "",
-	);
+	const parsed = createMemo<Partial<ExplainOutput> | null>((prev) => {
+		const raw = explainTx.data();
+		if (!raw) return null;
+		const attempt = autoParseJson<Partial<ExplainOutput>>(
+			jsonAutocomplete(raw),
+		);
+		return attempt ?? prev ?? null;
+	});
 
 	return (
-		<div class="p-2 py-4">
-			<div class="p-2 bg-base-100 rounded-box">
-				<div class="flex items-center gap-2 mb-2 text-sm text-base-content/80">
-					<Languages size={16} />
-					{t("floatingTranslator.sections.translation")}
-				</div>
-				{data() && <span class="text-sm font-s">{data()}</span>}
-				<Show when={data.reasoning}>
-					{(reasoning) => (
-						<div class="mt-3 rounded-box border border-base-300 p-3">
-							<div class="mb-1 flex items-center gap-2 text-xs text-base-content/70">
-								<Brain size={14} />
-								{t("floatingTranslator.sections.reasoning")}
-							</div>
-							<ScrollableReasoning text={reasoning() || ""} />
-						</div>
-					)}
-				</Show>
-				<div class="w-full flex items-center justify-end mt-2 gap-2">
-					<Cpu size={12} />
-					<span class="mr-4 text-xs text-base-content/60 max-w-32 truncate">
-						{currentModelName()}
-					</span>
-					<Button
-						size="sm"
-						onClick={retry}
-						disabled={data.loading || data.streaming}
+		<div class="pt-float-content">
+			<ContextStrip context={props.textContext} />
+
+			<Errored fallback={() => null}>
+				<Loading fallback={<ContentLoading />}>
+					<Show when={dictionary()}>
+						{(entries) => (
+							<For each={entries()}>
+								{(entry) => (
+									<ExplainSection
+										title={t("floatingTranslator.sections.dictionary")}
+										icon={
+											<BookOpen
+												size={14}
+												strokeWidth={1.75}
+												aria-hidden="true"
+											/>
+										}
+									>
+										<Dict {...entry} />
+									</ExplainSection>
+								)}
+							</For>
+						)}
+					</Show>
+				</Loading>
+			</Errored>
+
+			<Show when={explainTx.reasoning()}>
+				{(reasoning) => (
+					<ScrollableReasoning
+						text={reasoning()}
+						defaultOpen={false}
+						streaming={explainTx.reasoningStreaming()}
+					/>
+				)}
+			</Show>
+
+			<Show when={parsed()?.context_explanation}>
+				{(ctxExp) => (
+					<ExplainSection
+						title={t("floatingTranslator.sections.contextExplanation")}
+						icon={<Lightbulb size={14} strokeWidth={1.75} aria-hidden="true" />}
 					>
-						{data.len !== null && data.streaming ? (
+						<MdStyled text={ctxExp()} />
+					</ExplainSection>
+				)}
+			</Show>
+
+			<Show when={parsed()?.text_explanation}>
+				{(textExp) => (
+					<ExplainSection
+						title={t("floatingTranslator.sections.textExplanation")}
+						icon={<FileText size={14} strokeWidth={1.75} aria-hidden="true" />}
+					>
+						<MdStyled text={textExp()} />
+					</ExplainSection>
+				)}
+			</Show>
+
+			<Show
+				when={(() => {
+					const examples = parsed()?.examples;
+					return examples && examples.length > 0 ? examples : undefined;
+				})()}
+			>
+				{(examples) => (
+					<ExplainSection
+						title={t("floatingTranslator.sections.examples")}
+						icon={<Languages size={14} strokeWidth={1.75} aria-hidden="true" />}
+					>
+						<div class="pt-example-list">
+							<For each={examples()} keyed={false}>
+								{(ex, idx) => (
+									<div class="pt-example-item">
+										<div class="pt-row">
+											<Badge size="xs" variant="accent">
+												{idx + 1}
+											</Badge>
+											<span class="pt-text-sm">{ex().text}</span>
+										</div>
+										<p class="pt-text-xs pt-secondary">{ex().translation}</p>
+									</div>
+								)}
+							</For>
+						</div>
+					</ExplainSection>
+				)}
+			</Show>
+
+			<Show when={explainTx.loading() || Boolean(explainTx.error())}>
+				<ContentLoading
+					len={explainTx.len()}
+					error={explainTx.error()?.message}
+				/>
+			</Show>
+
+			<div class="pt-float-footer">
+				<span class="pt-float-model pt-truncate">
+					<Show when={modelName()}>
+						{(name) => (
 							<>
-								<Loading size="xs" />
-								{data.len}
-							</>
-						) : (
-							<>
-								<RotateCcw size={12} />
-								<span>{t("common.retry")}</span>
+								<Cpu size={12} strokeWidth={1.75} aria-hidden="true" />
+								<span class="pt-truncate">{name()}</span>
 							</>
 						)}
-					</Button>
-				</div>
+					</Show>
+				</span>
+
+				<Button
+					size="xs"
+					variant={explainTx.error() ? "danger" : "ghost"}
+					disabled={explainTx.loading()}
+					onClick={() => explainTx.retry()}
+				>
+					<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
+					<span>{t("common.retry")}</span>
+				</Button>
 			</div>
 		</div>
 	);
 };
 
-const ExplainSection = (props: {
-	title: string;
-	icon: JSX.Element;
-	children: JSX.Element;
-}) => {
-	const [ref, setRef] = createSignal<HTMLDivElement>();
-	createAnimatedAppearance(ref);
-
-	return (
-		<div class="p-2 bg-base-100 text-base-content rounded-box" ref={setRef}>
-			<div class="flex items-center gap-2 mb-2 text-sm text-base-content/80">
-				{props.icon}
-				{props.title}
-			</div>
-			<div>{props.children}</div>
-		</div>
-	);
-};
+export default (props: FloatTranslationProps) => (
+	<Show
+		when={props.mode === "explain"}
+		fallback={<TranslateModeView textContext={props.textContext} />}
+	>
+		<ExplainModeView textContext={props.textContext} />
+	</Show>
+);

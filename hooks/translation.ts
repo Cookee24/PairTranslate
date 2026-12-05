@@ -1,13 +1,10 @@
 import {
-	batch,
+	type Accessor,
 	createEffect,
 	createMemo,
-	createSignal,
-	onCleanup,
-	type Setter,
-	untrack,
+	createStore,
+	type Store,
 } from "solid-js";
-import { createStore } from "solid-js/store";
 import {
 	convertGenericError,
 	createTranslateError,
@@ -17,29 +14,40 @@ import {
 import { t } from "~/utils/i18n";
 import type { PromptCtxExtra } from "~/utils/prompt/ctx";
 import type { PromptId, PromptOutput } from "~/utils/prompt/id";
+import type { AllServices } from "~/utils/rpc";
 import { mightUseProgressIndicator } from "./progress-indicator";
 
-type Pending = {
-	(): undefined;
-	loading: true;
-	error: undefined;
-};
-type Error = {
-	(): undefined;
-	loading: false;
-	error: TranslateError;
-};
-type Success<T> = {
-	(): T;
-	loading: false;
-	error: undefined;
-};
-type Result<T> = Pending | Error | Success<T>;
+export type BatchEntryStatus = "pending" | "done" | "error";
 
-type BatchReturn = readonly [
-	() => Result<string>[],
-	retry: (index?: number) => void,
-];
+export interface BatchTranslationEntry {
+	status: BatchEntryStatus;
+	text?: string;
+	error?: TranslateError;
+}
+
+export interface BatchTranslationState {
+	entries: Store<BatchTranslationEntry[]>;
+	retry: (index?: number) => void;
+}
+
+export type TranslationStatus =
+	| "idle"
+	| "pending"
+	| "streaming"
+	| "done"
+	| "error";
+
+export interface TranslationState<T> {
+	data: Accessor<T | undefined>;
+	status: Accessor<TranslationStatus>;
+	loading: Accessor<boolean>;
+	streaming: Accessor<boolean>;
+	len: Accessor<number>;
+	reasoning: Accessor<string | undefined>;
+	reasoningStreaming: Accessor<boolean>;
+	error: Accessor<TranslateError | undefined>;
+	retry: () => void;
+}
 
 type TranslateUnaryPayload<T> =
 	| T
@@ -70,6 +78,7 @@ const noModelError = () =>
 		TranslateErrorType.MODEL_NOT_FOUND,
 		t("errors.translationModelRequired"),
 	);
+
 const batchMissingEntryError = (index: number) =>
 	createTranslateError(
 		TranslateErrorType.VALIDATION_ERROR,
@@ -83,6 +92,14 @@ type BatchPromptId = {
 		: never;
 }[PromptId];
 
+interface BatchParams {
+	texts: string[];
+	modelId: string | undefined;
+	srcLang: string;
+	dstLang: string;
+	ctx: Record<string, unknown>;
+}
+
 export function createBatchTranslation<Id extends BatchPromptId>(
 	text: () => string[],
 	options: {
@@ -92,205 +109,213 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 		dstLang: () => string;
 		thinCache?: boolean;
 		ctx?: () => PromptCtxExtra<Id>;
+		rpc?: Pick<AllServices, "unary">;
 	},
-): BatchReturn {
+): BatchTranslationState {
 	const promptId = options.promptId;
-	const modelId = options.modelId;
-	const srcLang = options.srcLang;
-	const dstLang = options.dstLang;
-	const ctx = options.ctx || (() => ({}) as PromptCtxExtra<Id>);
+	const modelIdFn = options.modelId;
+	const srcLangFn = options.srcLang;
+	const dstLangFn = options.dstLang;
+	const ctxFn = options.ctx ?? (() => ({}) as PromptCtxExtra<Id>);
 	const thinCache = options.thinCache ?? true;
+	const getRpc = () => options.rpc ?? window.rpc;
 	const progressCtx = mightUseProgressIndicator();
 
-	const [textResult, setTextResult] = createStore<(string | undefined)[]>([]);
-	const [error, setError] = createStore<(TranslateError | undefined)[]>([]);
+	const [entries, setEntries] = createStore<BatchTranslationEntry[]>([]);
 
-	const setAllError = (e: TranslateError, len: number) =>
-		batch(() => {
-			setError({ to: len - 1 }, e);
-			setTextResult({ to: len - 1 }, undefined);
-		});
+	const params = createMemo<BatchParams>(() => ({
+		texts: text(),
+		modelId: modelIdFn(),
+		srcLang: srcLangFn() || "auto",
+		dstLang: dstLangFn(),
+		ctx: ctxFn(),
+	}));
 
-	const setAllLoading = (len: number) =>
-		batch(() => {
-			setError({ to: len - 1 }, undefined);
-			setTextResult({ to: len - 1 }, undefined);
-		});
+	let currentParams: BatchParams | undefined;
+	let generation = 0;
+	const activeControllers = new Set<AbortController>();
 
-	/**
-	 * Apply a sparse batch result. Each slot is keyed to its input index, so a
-	 * hole marks exactly the paragraph the model dropped and every other
-	 * translation stays paired with the right original.
-	 */
-	const setResultTexts = (texts: (string | undefined)[], expected: number) =>
-		batch(() => {
-			for (let i = 0; i < expected; i++) {
-				const value = texts[i];
-				if (value) {
-					setError(i, undefined);
-					setTextResult(i, value);
-				} else {
-					setError(i, batchMissingEntryError(i));
-					setTextResult(i, undefined);
-				}
-			}
-		});
-	const clearAll = () =>
-		batch(() => {
-			setError([]);
-			setTextResult([]);
-		});
+	const abortAll = () => {
+		for (const controller of activeControllers) {
+			controller.abort();
+		}
+		activeControllers.clear();
+	};
 
-	const translate = (texts: string[], cleanCache = false) => {
-		const modelId_ = modelId();
-		if (modelId_ === undefined) {
-			setAllError(noModelError(), texts.length);
+	const runBatch = (p: BatchParams, cleanCache: boolean) => {
+		const gen = ++generation;
+		abortAll();
+
+		if (p.texts.length === 0) {
+			setEntries(() => []);
 			return;
 		}
 
-		const endTracking = progressCtx?.beginRequest(modelId_);
-		setAllLoading(texts.length);
+		if (p.modelId === undefined) {
+			const err = noModelError();
+			setEntries(() => p.texts.map(() => ({ status: "error", error: err })));
+			return;
+		}
 
-		const abortController = new AbortController();
-		window.rpc
+		const endTracking = progressCtx?.beginRequest(p.modelId);
+		setEntries(() => p.texts.map(() => ({ status: "pending" })));
+
+		const controller = new AbortController();
+		activeControllers.add(controller);
+
+		getRpc()
 			.unary(
-				ctx(),
+				p.ctx,
 				{
-					modelId: modelId_,
+					modelId: p.modelId,
 					promptId,
-					srcLang: srcLang() || "auto",
-					dstLang: dstLang(),
+					srcLang: p.srcLang,
+					dstLang: p.dstLang,
 					cleanCache,
 					thinCache,
 				},
-				texts,
-				abortController.signal,
+				p.texts,
+				controller.signal,
 			)
 			.then((resp) => {
+				if (controller.signal.aborted || gen !== generation) return;
 				const normalized = normalizeUnaryResponse<(string | undefined)[]>(resp);
 				const translated = Array.isArray(normalized.output)
 					? normalized.output
 					: [normalized.output];
-				setResultTexts(translated, texts.length);
+
+				setEntries((draft) => {
+					for (let i = 0; i < p.texts.length; i++) {
+						const value = translated[i];
+						if (value) {
+							draft[i] = { status: "done", text: value };
+						} else {
+							draft[i] = {
+								status: "error",
+								error: batchMissingEntryError(i),
+							};
+						}
+					}
+				});
 			})
 			.catch((e) => {
-				if (abortController.signal.aborted) return;
-				setAllError(convertGenericError(e), texts.length);
+				if (controller.signal.aborted || gen !== generation) return;
+				const err = convertGenericError(e);
+				setEntries((draft) => {
+					for (let i = 0; i < p.texts.length; i++) {
+						draft[i] = { status: "error", error: err };
+					}
+				});
 			})
-			.finally(() => endTracking?.());
-
-		onCleanup(() => abortController.abort());
+			.finally(() => {
+				activeControllers.delete(controller);
+				endTracking?.();
+			});
 	};
 
-	const translateSingle = (index: number, text_: string) => {
-		const modelId_ = modelId();
-		if (modelId_ === undefined) {
-			batch(() => {
-				setError(index, noModelError());
-				setTextResult(index, undefined);
+	const runSingle = (p: BatchParams, index: number, targetText: string) => {
+		const gen = generation;
+		if (p.modelId === undefined) {
+			setEntries((draft) => {
+				draft[index] = { status: "error", error: noModelError() };
 			});
 			return;
 		}
 
-		const endTracking = progressCtx?.beginRequest(modelId_);
-		batch(() => {
-			setError(index, undefined);
-			setTextResult(index, undefined);
+		const endTracking = progressCtx?.beginRequest(p.modelId);
+		setEntries((draft) => {
+			draft[index] = { status: "pending" };
 		});
 
-		const abortController = new AbortController();
-		window.rpc
+		const controller = new AbortController();
+		activeControllers.add(controller);
+
+		getRpc()
 			.unary(
-				ctx(),
+				p.ctx,
 				{
-					modelId: modelId_,
+					modelId: p.modelId,
 					promptId,
-					srcLang: srcLang() || "auto",
-					dstLang: dstLang(),
+					srcLang: p.srcLang,
+					dstLang: p.dstLang,
 					cleanCache: true,
 				},
-				text_,
-				abortController.signal,
+				targetText,
+				controller.signal,
 			)
 			.then((resp) => {
+				if (controller.signal.aborted || gen !== generation) return;
 				const normalized = normalizeUnaryResponse<string | string[]>(resp);
 				const value = Array.isArray(normalized.output)
 					? normalized.output[0]
 					: normalized.output;
-				batch(() => {
-					setError(index, undefined);
-					setTextResult(index, value);
+				setEntries((draft) => {
+					if (value) {
+						draft[index] = { status: "done", text: value };
+					} else {
+						draft[index] = {
+							status: "error",
+							error: batchMissingEntryError(index),
+						};
+					}
 				});
 			})
 			.catch((e) => {
-				if (abortController.signal.aborted) return;
-				batch(() => {
-					setError(index, convertGenericError(e));
-					setTextResult(index, undefined);
+				if (controller.signal.aborted || gen !== generation) return;
+				const err = convertGenericError(e);
+				setEntries((draft) => {
+					draft[index] = { status: "error", error: err };
 				});
 			})
-			.finally(() => endTracking?.());
-		onCleanup(() => abortController.abort());
+			.finally(() => {
+				activeControllers.delete(controller);
+				endTracking?.();
+			});
 	};
 
-	createEffect(() => {
-		const text_ = text();
-		translate(text_);
-		onCleanup(clearAll);
+	createEffect(params, (p) => {
+		currentParams = p;
+		runBatch(p, false);
+		return () => {
+			++generation;
+			abortAll();
+			setEntries(() => []);
+		};
 	});
 
-	const retry = (index: number | undefined) => {
-		const text_ = text();
-		if (text_.length === 0) return;
+	const retry = (index?: number) => {
+		const p = currentParams;
+		if (!p || p.texts.length === 0) return;
 
 		if (index === undefined) {
-			translate(text_, true);
+			runBatch(p, true);
 		} else {
-			const target = text_[index];
+			const target = p.texts[index];
 			if (target !== undefined) {
-				translateSingle(index, target);
+				runSingle(p, index, target);
 			}
 		}
 	};
 
-	const ret = createMemo(() => {
-		const len = text().length;
-		return untrack(() =>
-			Array.from({ length: len }, (_, i) => {
-				function read(): string | undefined {
-					return textResult[i];
-				}
-
-				Object.defineProperties(read, {
-					error: {
-						get() {
-							return error[i];
-						},
-					},
-					loading: {
-						get() {
-							// Access each store explicitly to track reactivity
-							const hasResult = textResult[i] !== undefined;
-							const hasError = error[i] !== undefined;
-							return !hasResult && !hasError;
-						},
-					},
-				});
-
-				return read as Result<string>;
-			}),
-		);
-	});
-
-	return [ret, retry];
+	return { entries, retry };
 }
 
-type ResultWithReasoning<T> = Result<T> & { reasoning?: string };
-type SingleReturn<T> = readonly [ResultWithReasoning<T>, retry: () => void];
-type SingleStreamReturn<T> = readonly [
-	ResultWithReasoning<T> & { len: number; streaming: boolean },
-	retry: () => void,
-];
+interface SingleParams {
+	text: string;
+	modelId: string | undefined;
+	srcLang: string;
+	dstLang: string;
+	ctx: Record<string, unknown>;
+}
+
+interface SingleStateStore<T> {
+	status: TranslationStatus;
+	data: T | undefined;
+	reasoning: string | undefined;
+	reasoningStreaming: boolean;
+	error: TranslateError | undefined;
+	len: number;
+}
 
 /**
  * Streaming accumulates raw text chunks, so the result is always a string —
@@ -305,20 +330,22 @@ export function createTranslation<Id extends PromptId>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => PromptCtxExtra<Id>;
+		rpc?: Pick<AllServices, "unary" | "stream">;
 	},
-): SingleStreamReturn<string>;
+): TranslationState<string>;
 /** A completed request resolves to whatever the prompt's `parse` produces. */
 export function createTranslation<Id extends PromptId>(
 	text: () => string,
 	options: {
 		stream?: false;
+		promptId: Id;
 		modelId: () => string | undefined;
 		srcLang: () => string | undefined;
 		dstLang: () => string;
-		promptId: Id;
 		ctx?: () => PromptCtxExtra<Id>;
+		rpc?: Pick<AllServices, "unary" | "stream">;
 	},
-): SingleReturn<PromptOutput<Id>>;
+): TranslationState<PromptOutput<Id>>;
 export function createTranslation<T>(
 	text: () => string,
 	options: {
@@ -328,193 +355,247 @@ export function createTranslation<T>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => Record<string, unknown>;
+		rpc?: Pick<AllServices, "unary" | "stream">;
 	},
-): SingleReturn<T> | SingleStreamReturn<T> {
-	const modelId = options.modelId;
-	const srcLang = options.srcLang;
-	const dstLang = options.dstLang;
+): TranslationState<T> {
+	const modelIdFn = options.modelId;
+	const srcLangFn = options.srcLang;
+	const dstLangFn = options.dstLang;
 	const promptId = options.promptId;
-	const ctx = options.ctx || (() => ({}));
+	const ctxFn = options.ctx ?? (() => ({}));
 	const isStream = options.stream ?? false;
+	const getRpc = () => options.rpc ?? window.rpc;
 	const progressCtx = mightUseProgressIndicator();
 
-	const [result, setResult] = createSignal<T>();
-	const [error, setError] = createSignal<TranslateError>();
-	const [reasoning, setReasoning] = createSignal<string>();
+	const [state, setState] = createStore<SingleStateStore<T>>({
+		status: "idle",
+		data: undefined,
+		reasoning: undefined,
+		reasoningStreaming: false,
+		error: undefined,
+		len: 0,
+	});
 
-	const [len, setLen] = isStream ? createSignal(0) : [() => 0, () => {}];
-	const [streaming, setStreaming] = isStream
-		? createSignal(false)
-		: [() => false, () => {}];
+	const params = createMemo<SingleParams>(() => ({
+		text: text(),
+		modelId: modelIdFn(),
+		srcLang: srcLangFn() || "auto",
+		dstLang: dstLangFn(),
+		ctx: ctxFn(),
+	}));
 
-	const setLoading = () =>
-		batch(() => {
-			setError(undefined);
-			setResult(undefined);
-			setReasoning(undefined);
+	let currentParams: SingleParams | undefined;
+	let requestSeq = 0;
+	let activeController: AbortController | null = null;
+	let activeIterator: AsyncGenerator<unknown, void, unknown> | null = null;
+
+	const cancelActive = () => {
+		activeController?.abort();
+		activeController = null;
+		void activeIterator?.return?.();
+		activeIterator = null;
+	};
+
+	const resetToIdle = () => {
+		setState((draft) => {
+			draft.status = "idle";
+			draft.data = undefined;
+			draft.reasoning = undefined;
+			draft.reasoningStreaming = false;
+			draft.error = undefined;
+			draft.len = 0;
 		});
+	};
 
-	const setResultVal = (val: T, reasoning?: string) =>
-		batch(() => {
-			setError(undefined);
-			setResult(() => val);
-			setReasoning(reasoning);
-		});
+	const runStream = async (
+		p: SingleParams,
+		cleanCache: boolean,
+		token: number,
+		controller: AbortController,
+	) => {
+		const modelId = p.modelId;
+		if (modelId === undefined) return;
 
-	const setErrorVal = (e: TranslateError) =>
-		batch(() => {
-			setError(e);
-			setResult(undefined);
-			setReasoning(undefined);
-		});
-
-	const translateStream = async (text_: string, cleanCache?: boolean) => {
-		const modelId_ = modelId();
-		if (modelId_ === undefined) {
-			setErrorVal(noModelError());
-			return;
-		}
-
-		const endTracking = progressCtx?.beginRequest(modelId_);
-		setLoading();
-
-		const abortController = new AbortController();
-		const listener = window.rpc.stream(
-			ctx(),
+		const endTracking = progressCtx?.beginRequest(modelId);
+		const listener = getRpc().stream(
+			p.ctx,
 			{
-				modelId: modelId_,
+				modelId,
 				promptId,
-				srcLang: srcLang() || "auto",
-				dstLang: dstLang(),
+				srcLang: p.srcLang,
+				dstLang: p.dstLang,
 				cleanCache,
 			},
-			text_,
-			abortController.signal,
+			p.text,
+			controller.signal,
 		);
-		onCleanup(() => abortController.abort());
+		activeIterator = listener;
 
 		try {
-			setLen(0);
-			setStreaming(true);
 			for await (const chunk of listener as AsyncGenerator<TranslationStreamChunk>) {
-				batch(() => {
-					setError(undefined);
-					const content = chunk.content;
-					const reasoning = chunk.reasoning;
-					if (content) {
-						// The streaming overload pins the result to `string`; inside this
-						// shared implementation body `T` is still generic.
-						(setResult as unknown as Setter<string>)(
-							(prev) => (prev || "") + content,
-						);
-						setLen((prev: number) => prev + content.length);
+				if (controller.signal.aborted || token !== requestSeq) break;
+				setState((draft) => {
+					draft.status = "streaming";
+					draft.error = undefined;
+					if (chunk.content) {
+						draft.data = ((typeof draft.data === "string" ? draft.data : "") +
+							chunk.content) as T;
+						draft.len += chunk.content.length;
+						draft.reasoningStreaming = false;
 					}
-					if (reasoning) {
-						setReasoning((prev) => (prev || "") + reasoning);
-						setLen((prev: number) => prev + reasoning.length);
+					if (chunk.reasoning) {
+						draft.reasoning = (draft.reasoning ?? "") + chunk.reasoning;
+						draft.len += chunk.reasoning.length;
+						if (!chunk.content) {
+							draft.reasoningStreaming = true;
+						}
 					}
 				});
 			}
+			if (!controller.signal.aborted && token === requestSeq) {
+				setState((draft) => {
+					draft.status = "done";
+					draft.reasoningStreaming = false;
+				});
+			}
 		} catch (e) {
-			if (abortController.signal.aborted) return;
-			setErrorVal(convertGenericError(e));
+			if (controller.signal.aborted || token !== requestSeq) return;
+			const err = convertGenericError(e);
+			setState((draft) => {
+				draft.status = "error";
+				draft.error = err;
+				draft.data = undefined;
+				draft.reasoning = undefined;
+				draft.reasoningStreaming = false;
+			});
 		} finally {
+			if (activeIterator === listener) {
+				activeIterator = null;
+			}
 			endTracking?.();
-			setStreaming(false);
 		}
 	};
 
-	const translateUnary = async (text_: string, cleanCache?: boolean) => {
-		const modelId_ = modelId();
-		if (modelId_ === undefined) {
-			setErrorVal(noModelError());
-			return;
-		}
+	const runUnary = (
+		p: SingleParams,
+		cleanCache: boolean,
+		token: number,
+		controller: AbortController,
+	) => {
+		const modelId = p.modelId;
+		if (modelId === undefined) return;
 
-		const endTracking = progressCtx?.beginRequest(modelId_);
-		setLoading();
-
-		const abortController = new AbortController();
-		window.rpc
+		const endTracking = progressCtx?.beginRequest(modelId);
+		getRpc()
 			.unary(
-				ctx(),
+				p.ctx,
 				{
-					modelId: modelId_,
+					modelId,
 					promptId,
-					srcLang: srcLang() || "auto",
-					dstLang: dstLang(),
+					srcLang: p.srcLang,
+					dstLang: p.dstLang,
 					cleanCache,
 				},
-				text_,
-				abortController.signal,
+				p.text,
+				controller.signal,
 			)
 			.then((resp) => {
+				if (controller.signal.aborted || token !== requestSeq) return;
 				const normalized = normalizeUnaryResponse<T>(resp);
-				setResultVal(normalized.output, normalized.reasoning);
+				setState((draft) => {
+					draft.status = "done";
+					draft.error = undefined;
+					draft.data = normalized.output;
+					draft.reasoning = normalized.reasoning;
+					draft.reasoningStreaming = false;
+				});
 			})
 			.catch((e) => {
-				if (abortController.signal.aborted) return;
-				setErrorVal(convertGenericError(e));
+				if (controller.signal.aborted || token !== requestSeq) return;
+				const err = convertGenericError(e);
+				setState((draft) => {
+					draft.status = "error";
+					draft.error = err;
+					draft.data = undefined;
+					draft.reasoning = undefined;
+					draft.reasoningStreaming = false;
+				});
 			})
-			.finally(() => endTracking?.());
-
-		onCleanup(() => abortController.abort());
+			.finally(() => {
+				endTracking?.();
+			});
 	};
 
-	const doTranslate = (text_: string, cleanCache?: boolean) =>
-		isStream
-			? translateStream(text_, cleanCache)
-			: translateUnary(text_, cleanCache);
+	const execute = (p: SingleParams, cleanCache: boolean) => {
+		const token = ++requestSeq;
+		cancelActive();
 
-	createEffect(() => {
-		const text_ = text();
-		if (!text_) {
+		if (!p.text) {
+			resetToIdle();
 			return;
 		}
-		onCleanup(() =>
-			batch(() => {
-				setError(undefined);
-				setResult(undefined);
-				setReasoning(undefined);
-			}),
-		);
-		doTranslate(text_);
+
+		if (p.modelId === undefined) {
+			const err = noModelError();
+			setState((draft) => {
+				draft.status = "error";
+				draft.error = err;
+				draft.data = undefined;
+				draft.reasoning = undefined;
+				draft.reasoningStreaming = false;
+				draft.len = 0;
+			});
+			return;
+		}
+
+		setState((draft) => {
+			draft.status = "pending";
+			draft.data = undefined;
+			draft.reasoning = undefined;
+			draft.reasoningStreaming = false;
+			draft.error = undefined;
+			draft.len = 0;
+		});
+
+		const controller = new AbortController();
+		activeController = controller;
+
+		if (isStream) {
+			void runStream(p, cleanCache, token, controller);
+		} else {
+			runUnary(p, cleanCache, token, controller);
+		}
+	};
+
+	createEffect(params, (p) => {
+		currentParams = p;
+		if (!p.text) {
+			resetToIdle();
+			return;
+		}
+		execute(p, false);
+		return () => {
+			++requestSeq;
+			cancelActive();
+			resetToIdle();
+		};
 	});
 
 	const retry = () => {
-		const text_ = text();
-		if (text_.length === 0) return;
-		doTranslate(text_, true);
+		const p = currentParams;
+		if (!p?.text) return;
+		execute(p, true);
 	};
 
-	function read(): T | undefined {
-		return result();
-	}
-
-	Object.defineProperties(read, {
-		error: {
-			get: error,
-		},
-		reasoning: {
-			get: reasoning,
-		},
-		loading: {
-			get: () => {
-				// Access each signal explicitly to track reactivity
-				const hasResult = result() !== undefined;
-				const hasError = error() !== undefined;
-				return !hasResult && !hasError;
-			},
-		},
-		...(options.stream && {
-			len: {
-				get: len,
-			},
-			streaming: {
-				get: streaming,
-			},
-		}),
-	});
-
-	return [read as ResultWithReasoning<T>, retry];
+	return {
+		data: () => state.data,
+		status: () => state.status,
+		loading: () => state.status === "pending",
+		streaming: () => state.status === "streaming",
+		len: () => state.len,
+		reasoning: () => state.reasoning,
+		reasoningStreaming: () => state.reasoningStreaming,
+		error: () => state.error,
+		retry,
+	};
 }

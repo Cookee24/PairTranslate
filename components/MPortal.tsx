@@ -1,12 +1,18 @@
 import {
+	getDelegatedRoot,
+	insert,
+	installHostTagging,
+	type JSX,
+	registerDelegatedContainer,
+	unregisterDelegatedContainer,
+} from "@solidjs/web";
+import {
 	createEffect,
 	createMemo,
+	createRoot,
 	getOwner,
-	type JSX,
-	onCleanup,
 	runWithOwner,
 } from "solid-js";
-import { insert } from "solid-js/web";
 import { DATA_CONTAINER, DATA_HIDE, DATA_TRANSLATED } from "~/utils/constants";
 import type { DOMSection } from "~/utils/parser/types";
 
@@ -16,42 +22,52 @@ export function TranslateNodePortal(props: {
 	hideOriginal?: boolean;
 	children: JSX.Element;
 }) {
-	let content: undefined | (() => JSX.Element);
 	const marker = document.createTextNode("");
 	const owner = getOwner();
+	const content = createMemo(() => props.children);
 
-	createEffect(() => {
-		content ??= runWithOwner(owner, () => createMemo(() => props.children));
+	createEffect(
+		() => [props.section, props.hideOriginal] as const,
+		([section, hideOriginal]) => {
+			const [start, end] = section;
+			const parent = start.parentElement;
+			if (!parent) return;
 
-		const start = props.section[0];
-		const end = props.section[1];
-		const parent = start.parentElement;
-		if (!parent) return;
+			const container = document.createElement("div");
+			container.setAttribute(DATA_CONTAINER, "");
 
-		const container = document.createElement("div");
-		container.setAttribute(DATA_CONTAINER, "");
+			const restoreOriginal = hideOriginal ? hideNodes(start, end) : undefined;
 
-		// Hack to enable event bubbling through the portal in Solid
-		Object.defineProperty(container, "_$host", {
-			get: () => marker.parentNode,
-			configurable: true,
-		});
+			const ownerRoot = getDelegatedRoot(marker);
+			if (ownerRoot && !ownerRoot.contains(container)) {
+				registerDelegatedContainer(container, ownerRoot);
+			}
 
-		if (props.hideOriginal) {
-			const restore = hideNodes(start, end);
-			onCleanup(restore);
-		}
+			const dispose = runWithOwner(owner, () =>
+				createRoot((d) => {
+					installHostTagging();
+					insert(container, content, undefined, undefined, {
+						host: () => marker.parentNode,
+					});
+					return d;
+				}),
+			);
 
-		insert(container, content);
-		parent.setAttribute(DATA_TRANSLATED, "");
-		parent.insertBefore(container, end.nextSibling);
-		props.ref?.(container);
+			parent.setAttribute(DATA_TRANSLATED, "");
+			parent.insertBefore(container, end.nextSibling);
+			props.ref?.(container);
 
-		onCleanup(() => {
-			parent.removeAttribute(DATA_TRANSLATED);
-			container.remove();
-		});
-	});
+			return () => {
+				dispose();
+				restoreOriginal?.();
+				if (ownerRoot && !ownerRoot.contains(container)) {
+					unregisterDelegatedContainer(container, ownerRoot);
+				}
+				parent.removeAttribute(DATA_TRANSLATED);
+				container.remove();
+			};
+		},
+	);
 
 	return marker;
 }
@@ -64,13 +80,11 @@ function hideNodes(start: Node, end: Node | null) {
 	while (current) {
 		if (current instanceof Element) {
 			current.setAttribute(DATA_HIDE, "");
-			const el = current;
-			elements.push(el);
+			elements.push(current);
 		} else if (current instanceof Text) {
 			const originalText = current.data;
 			current.data = "";
-			const textNode = current;
-			texts.push([textNode, originalText]);
+			texts.push([current, originalText]);
 		}
 
 		if (current === end) break;

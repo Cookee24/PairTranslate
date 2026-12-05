@@ -1,16 +1,16 @@
-import type { Accessor, JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import type { Accessor } from "solid-js";
 import {
 	createContext,
 	createEffect,
 	createMemo,
 	createSignal,
-	onCleanup,
 	useContext,
 } from "solid-js";
 import type { TranslateQueueStatus } from "~/utils/types";
 import { useSettings } from "./settings";
 
-type ProgressIndicatorContextValue = {
+export type ProgressIndicatorContextValue = {
 	counter: Accessor<number>;
 	modelId: Accessor<string | undefined>;
 	status: Accessor<TranslateQueueStatus | undefined>;
@@ -18,7 +18,8 @@ type ProgressIndicatorContextValue = {
 	enabled: Accessor<boolean>;
 };
 
-const ProgressIndicatorContext = createContext<ProgressIndicatorContextValue>();
+const ProgressIndicatorContext =
+	createContext<ProgressIndicatorContextValue | null>(null);
 
 export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 	const { settings } = useSettings();
@@ -26,7 +27,7 @@ export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 		[key: symbol, modelId: string][]
 	>([]);
 	const [status, setStatus] = createSignal<TranslateQueueStatus>();
-	const enabled = createMemo(() => settings.basic.progressIndicationEnabled);
+	const enabled = createMemo(() => settings.general.progressIndicationEnabled);
 
 	const beginRequest = (id: string) => {
 		const key = Symbol();
@@ -39,8 +40,7 @@ export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 		return reqs[reqs.length - 1]?.[1];
 	});
 
-	createEffect(() => {
-		const currentModel = activeModel();
+	createEffect(activeModel, (currentModel) => {
 		if (!currentModel) {
 			setStatus(undefined);
 			return;
@@ -61,10 +61,10 @@ export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 			}
 		})();
 
-		onCleanup(() => {
+		return () => {
 			cancelled = true;
 			void subscription.return?.();
-		});
+		};
 	});
 
 	const contextValue: ProgressIndicatorContextValue = {
@@ -76,13 +76,13 @@ export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 	};
 
 	return (
-		<ProgressIndicatorContext.Provider value={contextValue}>
+		<ProgressIndicatorContext value={contextValue}>
 			{props.children}
-		</ProgressIndicatorContext.Provider>
+		</ProgressIndicatorContext>
 	);
 }
 
-export function useProgressIndicator() {
+export function useProgressIndicator(): ProgressIndicatorContextValue {
 	const context = useContext(ProgressIndicatorContext);
 	if (!context) {
 		throw new Error(
@@ -92,6 +92,6 @@ export function useProgressIndicator() {
 	return context;
 }
 
-export function mightUseProgressIndicator() {
+export function mightUseProgressIndicator(): ProgressIndicatorContextValue | null {
 	return useContext(ProgressIndicatorContext);
 }

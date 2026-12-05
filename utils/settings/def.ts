@@ -19,28 +19,32 @@ export const TranslationStyleSettings = z.object({
 });
 export type TranslationStyleSettings = z.infer<typeof TranslationStyleSettings>;
 
-export const BasicSettings = z.object({
+export const GeneralSettings = z.object({
 	enabled: z.boolean().default(true),
 	theme: z.enum(["light", "dark", "system"]).default("system"),
-	selectionPopupEnabled: z.boolean().default(true),
-	autoPin: z.boolean().default(false),
-	floatingBallEnabled: z.boolean().default(true),
-	floatingBallPosition: FloatingBallPosition.default(
-		FloatingBallPosition.parse({}),
-	),
-	keyboardShortcutEnabled: z.boolean().default(true),
-	keyboardShortcut: z.string().default("Alt+T"),
-	selectionTranslateEnabled: z.boolean().default(true),
-	selectionTranslateModifier: z
-		.enum(SELECTION_MODIFIER_KEYS)
-		.default(getDefaultModifierKey()),
-	inputTranslateEnabled: z.boolean().default(true),
 	progressIndicationEnabled: z.boolean().default(true),
 	translationStyle: TranslationStyleSettings.default(
 		TranslationStyleSettings.parse({}),
 	),
 });
-export type BasicSettings = z.infer<typeof BasicSettings>;
+export type GeneralSettings = z.infer<typeof GeneralSettings>;
+
+export const InteractionsSettings = z.object({
+	floatingBallEnabled: z.boolean().default(true),
+	floatingBallPosition: FloatingBallPosition.default(
+		FloatingBallPosition.parse({}),
+	),
+	selectionPopupEnabled: z.boolean().default(true),
+	autoPin: z.boolean().default(false),
+	selectionTranslateEnabled: z.boolean().default(true),
+	selectionTranslateModifier: z
+		.enum(SELECTION_MODIFIER_KEYS)
+		.default(getDefaultModifierKey()),
+	inputTranslateEnabled: z.boolean().default(true),
+	keyboardShortcutEnabled: z.boolean().default(true),
+	keyboardShortcut: z.string().default("Alt+T"),
+});
+export type InteractionsSettings = z.infer<typeof InteractionsSettings>;
 
 const QueueOverrideShape = z.object({
 	requestConcurrency: z.number().min(1).optional(),
@@ -100,7 +104,6 @@ export const TranslateSettings = z.object({
 	targetLang: z.string().default("en"), // Default fallback, will be overridden by browser detection
 	filterInteractive: z.boolean().default(true), // Skip interactive elements like buttons, headers, navigation
 	translationMode: z.enum(["parallel", "replace"]).default("parallel"), // Translation display mode: parallel (side-by-side) or replace (hide original)
-	inTextTranslateIconEnabled: z.boolean().default(true),
 	translateFullPage: z.boolean().default(false), // Translate entire page content instead of only visible content
 	inTextTranslateModel: z.uuid().optional(),
 	floatingTranslateModel: z.uuid().optional(),
@@ -128,8 +131,9 @@ export type WebsiteRulesSettings = z.infer<typeof WebsiteRulesSettings>;
 
 export const SettingsSchema = z.object({
 	__v: z.number().default(SETTINGS_VERSION),
-	basic: BasicSettings,
+	general: GeneralSettings,
 	translate: TranslateSettings,
+	interactions: InteractionsSettings,
 	services: ServicesSettings,
 	queue: QueueControlSettings,
 	websiteRules: WebsiteRulesSettings,

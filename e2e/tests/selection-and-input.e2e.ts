@@ -25,9 +25,9 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		});
 		await page.mouse.up();
 
-		const translateBtn = overlayContainer(page).locator(
-			`[data-tip="${t("actions.translate")}"]`,
-		);
+		const translateBtn = overlayContainer(page).getByRole("button", {
+			name: t("actions.translate"),
+		});
 		await expect(translateBtn).toBeVisible();
 		await translateBtn.click();
 
@@ -38,12 +38,12 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		await expect(overlay).toContainText("[MS:");
 
 		// Pin keeps popup open across outer clicks
-		await overlay.locator("button:has(svg.lucide-pin)").click();
+		await overlay.getByRole("button", { name: t("actions.pin") }).click();
 		await page.locator("body").click({ position: { x: 20, y: 20 } });
 		await expect(overlay).toContainText("[MS:");
 
 		// Close button dismisses popup
-		await overlay.locator("button:has(svg.lucide-x)").click();
+		await overlay.getByRole("button", { name: t("common.close") }).click();
 		await expect(overlay).not.toContainText("[MS:");
 	});
 
@@ -86,9 +86,9 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		});
 		await page.mouse.up();
 
-		const explainBtn = overlayContainer(page).locator(
-			`[data-tip="${t("actions.explain")}"]`,
-		);
+		const explainBtn = overlayContainer(page).getByRole("button", {
+			name: t("actions.explain"),
+		});
 		await expect(explainBtn).toBeVisible();
 		await explainBtn.click();
 
@@ -130,7 +130,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		seedSettings,
 	}) => {
 		await seedSettings({
-			basic: {
+			interactions: {
 				selectionTranslateModifier: "Shift",
 			},
 		});
@@ -165,6 +165,53 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		).toHaveCount(0);
 	});
 
+	test("modifier tap without mouse input translates paragraph under cursor", async ({
+		context,
+		mockServer,
+		seedSettings,
+	}) => {
+		await seedSettings({
+			interactions: {
+				selectionTranslateModifier: "Shift",
+			},
+		});
+
+		const page = await context.newPage();
+		await page.goto(`${mockServer.url}/pages/selection.html`);
+		await waitForContentReady(page);
+
+		const box1 = await page.locator("#sel-p1").boundingBox();
+		const box3 = await page.locator("#sel-p3").boundingBox();
+		expect(box1).not.toBeNull();
+		expect(box3).not.toBeNull();
+		if (!box1 || !box3) return;
+
+		await page.mouse.move(box1.x + 12, box1.y + 8);
+		await page.keyboard.down("Shift");
+		const cursorOpacity = await overlayContainer(page)
+			.locator(".pt-modifier-cursor")
+			.evaluate((el) => Number(getComputedStyle(el).opacity));
+		expect(cursorOpacity).toBeLessThan(1);
+		await page.keyboard.up("Shift");
+
+		await expect(
+			page.locator("#sel-p1 [data-pt-translation-text]"),
+		).toBeVisible();
+		await expect(
+			page.locator("#sel-p2 [data-pt-translation-text]"),
+		).toHaveCount(0);
+
+		// Pressing another key while holding the modifier suppresses translation on release
+		await page.mouse.move(box3.x + 12, box3.y + 8);
+		await page.keyboard.down("Shift");
+		await page.keyboard.press("KeyA");
+		await page.keyboard.up("Shift");
+
+		await expect(
+			page.locator("#sel-p3 [data-pt-translation-text]"),
+		).toHaveCount(0);
+	});
+
 	test("input translator previews, cancels, and confirms replacement with DOM events", async ({
 		context,
 		mockServer,
@@ -184,6 +231,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 
 		// Close preserves original input value and does not emit input/change events
 		await overlay
+			.locator(".pt-input-translator")
 			.getByRole("button", { name: new RegExp(t("common.close")) })
 			.click();
 		await expect(preview).toHaveCount(0);

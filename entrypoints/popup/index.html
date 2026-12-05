@@ -1,31 +1,23 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="manifest.type" content="browser_action" />
-  <link rel="stylesheet" href="~/assets/index.css" />
-  <style>
-    html {
-      min-width: 24rem;
-      min-height: 32rem;
-    }
-    body {
-      margin: 0;
-      width: 100vw;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      align-items: center;
-      justify-content: center;
-    }
-  </style>
-</head>
-
-<body>
-  <script type="module" src="./index.ts"></script>
-</body>
-
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Pair Translate</title>
+		<link rel="stylesheet" href="~/styles/page.css" />
+		<style>
+			html,
+			body {
+				margin: 0;
+				padding: 0;
+				min-width: 380px;
+				min-height: 480px;
+				overflow-x: hidden;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script type="module" src="./index.ts"></script>
+	</body>
 </html>

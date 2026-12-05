@@ -1,92 +1,85 @@
-import { type Component, For } from "solid-js";
-import { Stats } from "~/components/Stats";
-import { cn } from "~/utils/cn";
+import { Gauge } from "@lucide/solid";
+import { createMemo, For, Show } from "solid-js";
+import { Badge } from "~/components/Badge";
+import { MetricGrid, MetricItem } from "~/components/MetricGrid";
 import { t } from "~/utils/i18n";
 import type { QueueControlSettings, QueueOverride } from "~/utils/settings/def";
 
-interface QueueSummaryProps {
+export interface QueueSummaryProps {
 	queue?: QueueOverride;
 	defaults: QueueControlSettings;
 	class?: string;
 }
 
-const fields: Array<{ key: keyof QueueOverride }> = [
-	{ key: "requestConcurrency" },
-	{ key: "tokensPerMinute" },
-	{ key: "maxBatchSize" },
-	{ key: "maxTokensPerBatch" },
-];
+const QUEUE_FIELDS = [
+	{
+		key: "requestConcurrency",
+		labelKey: "settings.flowControl.requestConcurrency",
+	},
+	{
+		key: "tokensPerMinute",
+		labelKey: "settings.flowControl.tokensPerMinute",
+	},
+	{
+		key: "maxBatchSize",
+		labelKey: "settings.flowControl.maxBatchSize",
+	},
+	{
+		key: "maxTokensPerBatch",
+		labelKey: "settings.flowControl.maxTokensPerBatch",
+	},
+] as const;
 
-const labelKeyForField = (
-	field: keyof QueueOverride,
-):
-	| "settings.flowControl.requestConcurrency"
-	| "settings.flowControl.tokensPerMinute"
-	| "settings.flowControl.maxBatchSize"
-	| "settings.flowControl.maxTokensPerBatch" => {
-	if (field === "requestConcurrency") {
-		return "settings.flowControl.requestConcurrency";
-	}
-	if (field === "tokensPerMinute") {
-		return "settings.flowControl.tokensPerMinute";
-	}
-	if (field === "maxTokensPerBatch") {
-		return "settings.flowControl.maxTokensPerBatch";
-	}
-	return "settings.flowControl.maxBatchSize";
-};
-
-export const QueueSummary: Component<QueueSummaryProps> = (props) => {
-	const metrics = fields.map((field) => {
-		const overrideValue = props.queue?.[field.key];
-		const fallback = props.defaults[field.key];
-		const value =
-			overrideValue !== undefined
-				? overrideValue
-				: fallback !== undefined
-					? fallback
-					: "-";
-		return {
-			key: field.key,
-			label: t(labelKeyForField(field.key)),
-			value,
-			isOverride: overrideValue !== undefined,
-		};
+export const QueueSummary = (props: QueueSummaryProps) => {
+	const hasOverride = createMemo(() => {
+		const queue = props.queue;
+		if (!queue) return false;
+		return QUEUE_FIELDS.some((field) => queue[field.key] !== undefined);
 	});
 
-	const formatValue = (value: number | string) =>
-		typeof value === "number" ? value.toLocaleString() : value;
-
 	return (
-		<div class={cn("mt-4", props.class)}>
-			<p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
-				{t("settings.services.flowControl.title")}
-			</p>
-			<Stats.Root
-				responsive
-				shadow={false}
-				class="w-full border border-base-300 bg-base-200/70"
-			>
-				<For each={metrics}>
-					{(metric) => (
-						<Stats.Stat centered class="px-4 py-3">
-							<Stats.Title class="stat-title text-xs uppercase tracking-wide text-base-content/60">
-								{metric.label}
-							</Stats.Title>
-							<Stats.Value
-								class={cn("text-lg", metric.isOverride && "text-primary")}
-							>
-								{formatValue(metric.value)}
-							</Stats.Value>
-							{!metric.isOverride && (
-								<Stats.Desc class="text-[11px] text-base-content/60">
-									{t("common.globalDefault")}
-								</Stats.Desc>
-							)}
-						</Stats.Stat>
-					)}
-				</For>
-			</Stats.Root>
+		<div
+			class={[
+				"pt-queue-box",
+				{ "pt-queue-box--compact": !hasOverride() },
+				props.class,
+			]}
+		>
+			<div class="pt-queue-box__head">
+				<span class="pt-queue-box__title">
+					<Gauge size={14} strokeWidth={1.75} aria-hidden="true" />
+					<span>{t("settings.services.flowControl.title")}</span>
+				</span>
+				<Badge variant={hasOverride() ? "accent" : "neutral"} size="xs">
+					{hasOverride()
+						? t("settings.llmModal.customService")
+						: t("settings.services.flowControl.usingGlobal")}
+				</Badge>
+			</div>
+
+			<Show when={hasOverride()}>
+				<MetricGrid>
+					<For each={QUEUE_FIELDS} keyed={false}>
+						{(field) => {
+							const overrideVal = () => props.queue?.[field().key];
+							const fallbackVal = () => props.defaults[field().key];
+							const isCustom = () => overrideVal() !== undefined;
+							return (
+								<MetricItem
+									label={t(field().labelKey)}
+									value={String(overrideVal() ?? fallbackVal())}
+									hint={
+										isCustom()
+											? `${t("common.globalDefault")}: ${fallbackVal()}`
+											: t("common.globalDefault")
+									}
+									override={isCustom()}
+								/>
+							);
+						}}
+					</For>
+				</MetricGrid>
+			</Show>
 		</div>
 	);
 };

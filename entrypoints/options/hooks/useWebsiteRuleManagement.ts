@@ -1,7 +1,10 @@
-import { trackDeep } from "@solid-primitives/deep";
-import type { Accessor } from "solid-js";
-import { createEffect, createSignal } from "solid-js";
-import { unwrap } from "solid-js/store";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	deep,
+	snapshot,
+} from "solid-js";
 import type { WebsiteRuleSettings } from "~/utils/settings/def";
 
 export interface UseWebsiteRuleManagementReturn {
@@ -16,24 +19,19 @@ export interface UseWebsiteRuleManagementReturn {
 }
 
 export function useWebsiteRuleManagement(
-	getRules: () => WebsiteRuleSettings[],
-	setRules: (
-		updater: (data: WebsiteRuleSettings[]) => WebsiteRuleSettings[],
-	) => void,
+	getRules: () => readonly WebsiteRuleSettings[],
+	mutateRules: (mutator: (draft: WebsiteRuleSettings[]) => void) => void,
 ): UseWebsiteRuleManagementReturn {
 	const [showModal, setShowModal] = createSignal(false);
 	const [editingRule, setEditingRule] = createSignal<
 		[number, WebsiteRuleSettings] | undefined
 	>();
-	const [rules, setRulesList] = createSignal<[number, WebsiteRuleSettings][]>(
-		[],
-	);
 
-	createEffect(() => {
-		const rulesData = getRules();
-		const unwrapped = unwrap(trackDeep(rulesData));
-		setRulesList(unwrapped.map((rule, index) => [index, rule]));
-	});
+	const rules = createMemo(() =>
+		deep(getRules()).map(
+			(rule, index) => [index, rule] as [number, WebsiteRuleSettings],
+		),
+	);
 
 	const handleAddRule = () => {
 		setEditingRule(undefined);
@@ -41,34 +39,29 @@ export function useWebsiteRuleManagement(
 	};
 
 	const handleEditRule = (index: number) => {
-		const rulesData = getRules();
-		const rule = rulesData[index];
+		const rule = getRules()[index];
 		if (rule) {
-			setEditingRule([index, rule]);
+			setEditingRule([index, structuredClone(snapshot(rule))]);
 			setShowModal(true);
 		}
 	};
 
 	const handleDeleteRule = (index: number) => {
-		setRules((data) => {
-			const newData = [...data];
-			newData.splice(index, 1);
-			return newData;
+		mutateRules((draft) => {
+			draft.splice(index, 1);
 		});
 	};
 
 	const handleSaveRule = (config: WebsiteRuleSettings) => {
-		const e = editingRule();
-		if (e) {
-			const [index, _] = e;
-			setRules((data) => {
-				const newData = [...data];
-				newData[index] = config;
-				return newData;
-			});
-		} else {
-			setRules((data) => [...data, config]);
-		}
+		const current = editingRule();
+		const plain = structuredClone(snapshot(config));
+		mutateRules((draft) => {
+			if (current) {
+				draft[current[0]] = plain;
+			} else {
+				draft.push(plain);
+			}
+		});
 	};
 
 	const handleCloseModal = () => {

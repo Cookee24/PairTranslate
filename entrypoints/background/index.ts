@@ -32,7 +32,7 @@ export default defineBackground(() => {
 			clearCache: translateService.clearCache,
 			queueStatus: translateService.queueStatus,
 
-			getContentStyles: styleService.getContentStyles,
+			getShadowCss: styleService.getShadowCss,
 
 			matchParser: matchService.matchParser,
 			matchWebsiteRule: matchService.matchWebsiteRule,

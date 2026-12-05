@@ -1,4 +1,3 @@
-import { animate } from "motion/mini";
 import {
 	createEffect,
 	createMemo,
@@ -6,251 +5,301 @@ import {
 	onCleanup,
 	Show,
 } from "solid-js";
-import { createAnimatedAppearance } from "~/hooks/animation";
 import { createModifierKey } from "~/hooks/keyboard-shortcut";
 import { useMousePosition } from "~/hooks/mouse";
 import { useSettings } from "~/hooks/settings";
+import { DATA_CONTAINER, DATA_PREVENT_SCROLL } from "~/utils/constants";
 import { isInput } from "~/utils/is-input";
 import { getBaseModifierKey, isTripleModifierKey } from "~/utils/modifier";
 import type { DOMSection } from "~/utils/parser/types";
 import {
 	type SelectionBox,
+	shouldIncludeElementAtPoint,
 	shouldIncludeElementInSelectionBox,
 } from "~/utils/selection";
 import { getDomListener } from "../parser";
 
-interface Props {
-	onSelection?: (sections: DOMSection[]) => void;
+export interface ModifierFloatProps {
+	onSelect?: (sections: DOMSection[]) => void;
 }
 
-export default (props: Props) => {
-	const { settings } = useSettings();
-	const selectionModifier = createMemo(
-		() => settings.basic.selectionTranslateModifier,
-	);
-	const baseModifierKey = createMemo(() =>
-		getBaseModifierKey(selectionModifier()),
-	);
-	const isTripleMode = createMemo(() =>
-		isTripleModifierKey(selectionModifier()),
-	);
-	const controlPressed = createModifierKey(() =>
-		isTripleMode() ? undefined : baseModifierKey(),
-	);
-
-	const [selectionMode, setSelectionMode] = createSignal(false);
-	createEffect(() => {
-		if (!isTripleMode()) {
-			setSelectionMode(false);
-		}
+const collectSectionsInBox = async (
+	box: SelectionBox,
+): Promise<DOMSection[]> => {
+	const results: DOMSection[] = [];
+	const listener = await getDomListener(window.location.hostname, {
+		filterInteractive: false,
+		listenNew: false,
 	});
+	const isPoint = box.width < 5 && box.height < 5;
+	const point = { x: box.x, y: box.y };
 
-	createEffect(() => {
-		if (!isTripleMode()) return;
-		const targetKey = baseModifierKey();
-		if (!targetKey) return;
+	for await (const section of listener) {
+		const targetEl =
+			section[0] instanceof Element ? section[0] : section[0].parentElement;
+		if (!targetEl) continue;
+		const matched = isPoint
+			? shouldIncludeElementAtPoint(targetEl, point)
+			: shouldIncludeElementInSelectionBox(targetEl, box);
+		if (matched) {
+			results.push(section);
+		}
+	}
+	return results;
+};
 
-		let pressCount = 0;
-		let lastPressAt = 0;
-		const maxIntervalMs = 600;
+export default (props: ModifierFloatProps) => {
+	const { settings } = useSettings();
+	const mousePos = useMousePosition();
 
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.repeat) return;
-			if (event.key !== targetKey) return;
-			const target = event.target as HTMLElement | null;
-			if (target && isInput(target)) return;
+	const modifierSetting = createMemo(
+		() => settings.interactions.selectionTranslateModifier,
+	);
+	const isTripleMode = createMemo(() => isTripleModifierKey(modifierSetting()));
+	const baseKey = createMemo(() => getBaseModifierKey(modifierSetting()));
+	const isModifierHeld = createModifierKey(() =>
+		isTripleMode() ? undefined : baseKey(),
+	);
 
-			if (selectionMode()) {
-				pressCount = 0;
-				lastPressAt = 0;
-				setSelectionMode(false);
+	const [tripleActive, setTripleActive] = createSignal(false);
+	const [dragBox, setDragBox] = createSignal<SelectionBox | null>(null);
+
+	createEffect(
+		() => [isTripleMode(), baseKey()] as const,
+		([triple, targetKey]) => {
+			if (!triple || !targetKey) {
+				setTripleActive(false);
 				return;
 			}
 
-			const now = Date.now();
-			if (now - lastPressAt > maxIntervalMs) {
-				pressCount = 0;
-			}
-			pressCount += 1;
-			lastPressAt = now;
+			let tapCount = 0;
+			let timer: ReturnType<typeof setTimeout> | undefined;
 
-			if (pressCount >= 3) {
-				pressCount = 0;
-				setSelectionMode((prev) => !prev);
-			}
-		};
+			const onKeyDown = (e: KeyboardEvent) => {
+				if (e.repeat) return;
+				if (e.key === "Escape") {
+					setTripleActive(false);
+					tapCount = 0;
+					return;
+				}
+				if (e.key !== targetKey) {
+					tapCount = 0;
+					return;
+				}
+				tapCount += 1;
+				if (timer) clearTimeout(timer);
+				timer = setTimeout(() => {
+					tapCount = 0;
+				}, 600);
+				if (tapCount >= 3) {
+					tapCount = 0;
+					setTripleActive((prev) => !prev);
+				}
+			};
 
-		const handleBlur = () => {
-			pressCount = 0;
-			setSelectionMode(false);
-		};
-
-		document.addEventListener("keydown", handleKeyDown);
-		window.addEventListener("blur", handleBlur);
-		onCleanup(() => {
-			pressCount = 0;
-			setSelectionMode(false);
-			document.removeEventListener("keydown", handleKeyDown);
-			window.removeEventListener("blur", handleBlur);
-		});
-	});
-	const selectionActive = createMemo(() =>
-		isTripleMode() ? selectionMode() : controlPressed(),
+			document.addEventListener("keydown", onKeyDown);
+			return () => {
+				if (timer) clearTimeout(timer);
+				document.removeEventListener("keydown", onKeyDown);
+				setTripleActive(false);
+			};
+		},
 	);
 
-	// Indicator
-	const [ref, setRef] = createSignal<HTMLDivElement>();
-	const pos = useMousePosition();
-	const shouldRender = createAnimatedAppearance(ref, selectionActive);
-
-	// Selection box
-	const [boxRef, setBoxRef] = createSignal<HTMLDivElement>();
-	const [boxPos, setBoxPos] = createSignal<SelectionBox>();
-
-	const [isDragging, setIsDragging] = createSignal(false);
-	let startPos: { x: number; y: number } | undefined;
-	const shouldRenderBox = createAnimatedAppearance(
-		boxRef,
-		isDragging,
-		(el) => animate(el, { opacity: [0, 1] }, { duration: 0.2 }),
-		(el) => animate(el, { opacity: [1, 0] }, { duration: 0.2 }),
+	const isActive = createMemo(() =>
+		isTripleMode() ? tripleActive() : isModifierHeld(),
 	);
 
-	createEffect(() => {
-		if (selectionActive()) {
-			const allowPointSelection = !isTripleMode();
-			let noTriggerOnRelease = false;
-			const handleMouseDown = (e: MouseEvent) => {
-				setIsDragging(true);
-				startPos = {
-					x: e.clientX + window.scrollX,
-					y: e.clientY + window.scrollY,
-				};
-				setBoxPos({
-					x: e.clientX + window.scrollX,
-					y: e.clientY + window.scrollY,
+	// Translate the text element under the cursor when a held modifier key is
+	// released without any mouse button/wheel input or other key combos.
+	createEffect(
+		() => [isTripleMode(), baseKey()] as const,
+		([triple, targetKey]) => {
+			if (triple || !targetKey) return;
+
+			let holding = false;
+			let hadMouseInput = false;
+			let hadOtherKey = false;
+
+			const resetHold = () => {
+				holding = false;
+				hadMouseInput = false;
+				hadOtherKey = false;
+			};
+
+			const onKeyDown = (e: KeyboardEvent) => {
+				if (e.key === targetKey) {
+					if (!holding && !e.repeat) {
+						holding = true;
+						hadMouseInput = false;
+						hadOtherKey = false;
+					}
+					return;
+				}
+				if (holding) {
+					hadOtherKey = true;
+				}
+			};
+
+			const onMouseInput = () => {
+				if (holding) {
+					hadMouseInput = true;
+				}
+			};
+
+			const onKeyUp = (e: KeyboardEvent) => {
+				if (e.key !== targetKey) return;
+				const shouldTranslate = holding && !hadMouseInput && !hadOtherKey;
+				resetHold();
+				if (!shouldTranslate) return;
+
+				const pos = mousePos();
+				if (!pos.known) return;
+
+				const underCursor = document.elementFromPoint(pos.x, pos.y);
+				if (
+					underCursor instanceof Element &&
+					(isInput(underCursor as HTMLElement) ||
+						underCursor.closest(`[${DATA_CONTAINER}]`))
+				) {
+					return;
+				}
+
+				void collectSectionsInBox({
+					x: pos.x + window.scrollX,
+					y: pos.y + window.scrollY,
 					width: 0,
 					height: 0,
+				}).then((sections) => {
+					if (sections.length > 0) {
+						props.onSelect?.(sections);
+					}
 				});
 			};
-			const handleMouseUp = async (_e: MouseEvent) => {
-				const boxPos_ = boxPos();
-				setIsDragging(false);
-				startPos = undefined;
-				setBoxPos(undefined);
-				noTriggerOnRelease = true;
-				boxPos_ && elementsInBox(boxPos_).then(props.onSelection);
-			};
-			const handleMouseMove = (e: MouseEvent) => {
-				if (isDragging() && startPos) {
-					const start = startPos;
-					const currentX = e.clientX + window.scrollX;
-					const currentY = e.clientY + window.scrollY;
 
-					const x = Math.min(start.x, currentX);
-					const y = Math.min(start.y, currentY);
-					const width = Math.abs(start.x - currentX);
-					const height = Math.abs(start.y - currentY);
-
-					setBoxPos({ x, y, width, height });
-				}
-			};
-			const handleBlur = () => {
-				setIsDragging(false);
-				setBoxPos(undefined);
-				startPos = undefined;
-			};
-			const handleOtherKeys = (e: KeyboardEvent) => {
-				if (allowPointSelection) {
-					const currentModifier = baseModifierKey();
-					if (currentModifier && e.key !== currentModifier) {
-						noTriggerOnRelease = true;
-					}
-				}
-			};
-
-			window.addEventListener("mousedown", handleMouseDown);
-			window.addEventListener("mouseup", handleMouseUp);
-			window.addEventListener("mousemove", handleMouseMove);
-			window.addEventListener("blur", handleBlur);
-			window.addEventListener("keydown", handleOtherKeys, {
+			document.addEventListener("keydown", onKeyDown, true);
+			document.addEventListener("keyup", onKeyUp, true);
+			window.addEventListener("mousedown", onMouseInput, true);
+			window.addEventListener("mouseup", onMouseInput, true);
+			window.addEventListener("wheel", onMouseInput, {
 				capture: true,
 				passive: true,
 			});
-			onCleanup(() => {
-				// If mouse is never clicked (just modifier key pressed), do a point selection
-				if (!isDragging() && !noTriggerOnRelease && allowPointSelection) {
-					elementsInBox({
-						x: pos().x + window.scrollX,
-						y: pos().y + window.scrollY,
-						width: 1,
-						height: 1,
-					}).then(props.onSelection);
-				}
-				setIsDragging(false);
-				setBoxPos(undefined);
-				window.removeEventListener("mousedown", handleMouseDown);
-				window.removeEventListener("mouseup", handleMouseUp);
-				window.removeEventListener("mousemove", handleMouseMove);
-				window.removeEventListener("blur", handleBlur);
-				window.removeEventListener("keydown", handleOtherKeys, {
-					capture: true,
-				});
-			});
+			window.addEventListener("contextmenu", onMouseInput, true);
+			window.addEventListener("blur", resetHold);
+
+			return () => {
+				resetHold();
+				document.removeEventListener("keydown", onKeyDown, true);
+				document.removeEventListener("keyup", onKeyUp, true);
+				window.removeEventListener("mousedown", onMouseInput, true);
+				window.removeEventListener("mouseup", onMouseInput, true);
+				window.removeEventListener("wheel", onMouseInput, true);
+				window.removeEventListener("contextmenu", onMouseInput, true);
+				window.removeEventListener("blur", resetHold);
+			};
+		},
+	);
+
+	let activeDragCleanup: (() => void) | undefined;
+	onCleanup(() => activeDragCleanup?.());
+
+	createEffect(isActive, (active) => {
+		if (!active) {
+			setDragBox(null);
+			return;
 		}
-	});
 
-	createEffect(() => {
-		const boxRef_ = boxRef();
-		if (!boxRef_) return;
-		const boxPos_ = boxPos();
-		if (!boxPos_) return;
+		const onMouseDown = (e: MouseEvent) => {
+			if (e.button !== 0) return;
+			const target = e.target as HTMLElement | null;
+			if (!target) return;
+			if (isInput(target) || target.closest(`[${DATA_CONTAINER}]`)) return;
 
-		boxRef_.style.translate = `${boxPos_.x - window.scrollX}px ${boxPos_.y - window.scrollY}px`;
-		boxRef_.style.width = `${boxPos_.width}px`;
-		boxRef_.style.height = `${boxPos_.height}px`;
+			e.preventDefault();
+			e.stopPropagation();
+
+			const startX = e.clientX;
+			const startY = e.clientY;
+			document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
+			setDragBox({ x: startX, y: startY, width: 0, height: 0 });
+
+			const onMouseMove = (ev: MouseEvent) => {
+				const x = Math.min(startX, ev.clientX);
+				const y = Math.min(startY, ev.clientY);
+				const width = Math.abs(ev.clientX - startX);
+				const height = Math.abs(ev.clientY - startY);
+				setDragBox({ x, y, width, height });
+			};
+
+			const cleanup = () => {
+				document.removeEventListener("mousemove", onMouseMove);
+				document.removeEventListener("mouseup", onMouseUp, true);
+				document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
+				setDragBox(null);
+				activeDragCleanup = undefined;
+			};
+
+			const onMouseUp = (ev: MouseEvent) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+
+				const x = Math.min(startX, ev.clientX) + window.scrollX;
+				const y = Math.min(startY, ev.clientY) + window.scrollY;
+				const width = Math.abs(ev.clientX - startX);
+				const height = Math.abs(ev.clientY - startY);
+				cleanup();
+
+				if (isTripleMode()) {
+					setTripleActive(false);
+				}
+
+				void collectSectionsInBox({ x, y, width, height }).then((sections) => {
+					if (sections.length > 0) {
+						props.onSelect?.(sections);
+					}
+				});
+			};
+
+			document.addEventListener("mousemove", onMouseMove);
+			document.addEventListener("mouseup", onMouseUp, true);
+			activeDragCleanup = cleanup;
+		};
+
+		document.addEventListener("mousedown", onMouseDown, true);
+		return () => {
+			document.removeEventListener("mousedown", onMouseDown, true);
+			activeDragCleanup?.();
+		};
 	});
 
 	return (
-		<Show when={shouldRender()}>
-			<div
-				class="w-8 h-8 bg-primary/80 rounded-full -translate-1/2"
-				style={{
-					position: "fixed",
-					translate: `calc(${pos().x}px - 50%) calc(${pos().y}px - 50%)`,
-				}}
-				ref={setRef}
-			/>
-			<Show when={shouldRenderBox()}>
+		<>
+			<Show when={isActive() && mousePos().known}>
 				<div
-					class="pointer-events-none fixed border-2 border-base-300 bg-secondary/50 rounded-box"
+					class="pt-modifier-cursor"
 					style={{
-						translate: `${boxPos()?.x ?? 0 - window.scrollX}px ${boxPos()?.y ?? 0 - window.scrollY}px`,
-						width: `${boxPos()?.width ?? 0}px`,
-						height: `${boxPos()?.height ?? 0}px`,
+						left: `${mousePos().x - 13}px`,
+						top: `${mousePos().y - 13}px`,
 					}}
-					ref={setBoxRef}
+					aria-hidden="true"
 				/>
 			</Show>
-		</Show>
+
+			<Show when={dragBox()}>
+				{(box) => (
+					<div
+						class="pt-selection-box"
+						style={{
+							left: `${box().x}px`,
+							top: `${box().y}px`,
+							width: `${box().width}px`,
+							height: `${box().height}px`,
+						}}
+						aria-hidden="true"
+					/>
+				)}
+			</Show>
+		</>
 	);
-};
-
-const elementsInBox = async (box: SelectionBox) => {
-	const controller = new AbortController();
-	const listener = await getDomListener(window.location.hostname, {
-		roots: document.body,
-		judgeFn: (element) => shouldIncludeElementInSelectionBox(element, box),
-		listenNew: false,
-		filterInteractive: false,
-		signal: controller.signal,
-	});
-	setTimeout(() => controller.abort(), 200);
-
-	const result: DOMSection[] = [];
-	for await (const section of listener) {
-		result.push(section);
-	}
-
-	return result;
 };

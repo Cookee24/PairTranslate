@@ -5,19 +5,21 @@ description = "一個用於網頁對照翻譯的瀏覽器擴展"
 # Navigation
 
 [nav]
-basic = "基本設置"
-translation = "翻譯服務"
-flowControl = "流控設置"
-llmServices = "LLM 服務"
-traditionalServices = "傳統翻譯"
+general = "一般與外觀"
+translation = "翻譯與模型"
+interactions = "互動與快捷鍵"
+services = "翻譯服務"
 websiteRules = "網站規則"
-advanced = "高級設置"
-about = "關於"
+system = "資料與關於"
 website = "網站"
 
 [popup.navigation]
 openOptions = "更多設置"
 openTranslatorWindow = "開啟翻譯彈窗"
+
+[popup.tabs]
+global = "全域"
+website = "目前網站"
 
 [translatorWindow]
 [translatorWindow.title]
@@ -36,6 +38,7 @@ result = "翻譯結果會顯示在這裡"
 title = "翻譯歷史"
 clear = "清除歷史"
 empty = "尚未儲存任何翻譯"
+toggle = "切換歷史記錄"
 
 [translatorWindow.errors]
 emptyInput = "請先輸入要翻譯的文字"
@@ -50,6 +53,16 @@ toggleMarkdown = "切換 Markdown 呈現"
 
 [translatorWindow.messages]
 copyFailed = "複製失敗"
+copied = "已複製"
+
+[translatorWindow.status]
+ready = "就緒"
+streaming = "生成中"
+
+[translatorWindow.labels]
+charCount = "$1 字元"
+source = "原文"
+translation = "譯文"
 
 # Common UI Elements
 
@@ -61,6 +74,7 @@ edit = "編輯"
 delete = "刪除"
 close = "關閉"
 loading = "加載中..."
+saving = "儲存中..."
 processing = "處理中..."
 enabled = "已啟用"
 disabled = "已禁用"
@@ -90,6 +104,8 @@ globalDefault = "全局默認"
 resetSection = "重置此部分"
 yes = "是"
 no = "否"
+openMenu = "開啟選單"
+closeMenu = "關閉選單"
 
 [popup.domainTimer]
 keepUntil = "保持翻譯，直到"
@@ -101,6 +117,7 @@ untilClose = "關閉瀏覽器時結束"
 closeBrowser = "關閉瀏覽器"
 afterMinutes = "$1 分鐘後"
 afterHours = "$1 小時後"
+clear = "清除計時器"
 
 [migrationError]
 title = "需要重置設置"
@@ -115,8 +132,38 @@ resetFailed = "重置失敗，請重試。"
 title = "設置"
 sectionResetConfirm = "確定要將此部分重置為默認值嗎？"
 
+[settings.general]
+title = "一般與外觀"
+description = "控制擴充功能開關、介面主題、進度指示與譯文外觀樣式。"
+statusCardTitle = "擴充功能狀態"
+statusCardDesc = "控制是否在網頁上啟用 PairTranslate。"
+appearanceCardTitle = "介面與回饋"
+appearanceCardDesc = "自訂介面主題與頁內翻譯進度提示。"
+
+[settings.interactions]
+title = "互動與快捷鍵"
+description = "設定懸浮球、選取選單、頁內觸發入口、輸入框翻譯與快捷鍵。"
+floatingBallCardTitle = "懸浮球"
+floatingBallCardDesc = "固定在網頁側邊的快速翻譯切換按鈕。"
+selectionCardTitle = "選取與浮窗"
+selectionCardDesc = "控制選取文字或按住修飾鍵時的翻譯互動。"
+triggersCardTitle = "頁內與輸入框"
+triggersCardDesc = "管理輸入框翻譯功能。"
+shortcutsCardTitle = "鍵盤快捷鍵"
+shortcutsCardDesc = "設定網頁與輸入框翻譯的鍵盤快捷鍵。"
+
+[settings.servicesPage]
+title = "翻譯服務與流控"
+description = "設定 LLM 服務、傳統翻譯介面與全域併發及快取策略。"
+
+[settings.system]
+title = "資料與關於"
+description = "管理翻譯快取、設定備份與重設，以及擴充功能資訊。"
+cacheHint = "翻譯快取儲存在本機瀏覽器中。"
+
 [settings.basic]
 title = "基本設置"
+description = "管理擴充功能啟用、主題、懸浮球、快捷鍵與互動方式。"
 enableExtension = "啟用擴展"
 enableExtensionDesc = "啟用或禁用翻譯擴展"
 theme = "主題"
@@ -159,6 +206,7 @@ openTranslatorPopup = "打開翻譯彈窗"
 
 [settings.advanced]
 title = "高級設置"
+description = "管理翻譯快取、設定匯入匯出與完整重設。"
 cleanCache = "清理緩存"
 cleanCacheDesc = "清除所有翻譯緩存數據。這可能會暫時減慢翻譯速度，因為緩存需要重建。"
 clearingCache = "清理中..."
@@ -187,6 +235,7 @@ backupRestoreDesc = "匯出、匯入或重置設定。"
 
 [settings.translation]
 title = "翻譯設置"
+description = "選擇預設語言、顯示模式與各類翻譯模型。"
 concurrentRequests = "並發請求數"
 concurrentRequestsDesc = "同時翻譯請求數量"
 cacheSize = "緩存大小"
@@ -195,6 +244,14 @@ maxBatchSize = "最大批量大小"
 maxBatchSizeDesc = "單個批次中翻譯的文本最大數量"
 sourceLanguage = "源語言"
 targetLanguage = "目標語言"
+inputTargetLanguage = "輸入框翻譯目標語言"
+inputTargetLanguageDesc = "在輸入框中觸發翻譯時預設使用的目標語言。"
+languagesCardTitle = "預設語言"
+languagesCardDesc = "設定網頁與輸入框翻譯的預設來源與目標語言。"
+behaviorCardTitle = "顯示模式與範圍"
+behaviorCardDesc = "選擇譯文顯示方式以及網頁內容的翻譯範圍。"
+modelsCardTitle = "情境模型指派"
+modelsCardDesc = "為不同翻譯與解釋情境指定所使用的模型或服務。"
 autoDetect = "自動檢測"
 noModel = "無模型"
 translationMode = "翻譯模式"
@@ -222,8 +279,6 @@ filterInteractive = "過濾交互元素"
 filterInteractiveDesc = "跳過按鈕、標題、導航、頁腳等交互元素，以避免不必要的翻譯"
 translateFullPage = "翻譯範圍"
 translateFullPageDesc = "勾選後翻譯全部頁面內容；不勾選則僅翻譯可見內容"
-inTextTranslateIcon = "顯示翻譯圖示"
-inTextTranslateIconDesc = "在每個翻譯段落前顯示翻譯圖示"
 selectionTranslateEnabled = "$1 + 滑鼠點擊/拖動進行翻譯"
 selectionTranslateHintSuffix = "+ 滑鼠點擊/拖動進行翻譯"
 [settings.flowControl]
@@ -248,6 +303,7 @@ reset = "重置設置"
 
 [settings.llmServices]
 title = "LLM 服務"
+description = "設定 OpenAI、Anthropic、Gemini 及相容的大型語言模型端點。"
 addService = "添加服務"
 editService = "編輯服務"
 deleteService = "刪除服務"
@@ -296,6 +352,7 @@ gemini = "Google Gemini"
 
 [settings.traditionalServices]
 title = "傳統翻譯服務"
+description = "設定傳統機器翻譯 API 與瀏覽器內建翻譯。"
 addService = "添加服務"
 editService = "編輯服務"
 deleteService = "刪除服務"
@@ -368,6 +425,13 @@ deepl = "DeepL"
 deeplx = "DeepLX"
 browser = "瀏覽器內置"
 
+[options.nav]
+openMenu = "開啟導覽選單"
+closeMenu = "關閉導覽選單"
+groupPreferences = "偏好設定"
+groupEngines = "引擎與規則"
+groupSystem = "系統"
+
 [options.websiteRules]
 title = "網站規則"
 description = "為特定網站配置翻譯規則"
@@ -386,6 +450,7 @@ discardChanges = "放棄更改"
 
 [settings.about]
 title = "關於 PairTranslate"
+descriptionTextSummary = "版本資訊、功能特色、專案連結與第三方聲明。"
 version = "版本"
 description = "描述"
 descriptionText = """
@@ -431,6 +496,11 @@ contextMean = "上下文含義"
 mean = "含義"
 fetchModels = "獲取模型"
 copyAsMarkdown = "複製為 Markdown"
+pin = "釘選彈窗"
+unpin = "取消釘選彈窗"
+playAudio = "播放發音"
+stopAudio = "停止發音"
+translationActions = "翻譯操作"
 
 [dictionary.tabs]
 overview = "概覽"

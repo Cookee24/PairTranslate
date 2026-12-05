@@ -1,1 +1,1 @@
-export { Md, MdStyled } from "./MD/Md";
+export { Md, type MdProps, MdStyled } from "./MD/Md";

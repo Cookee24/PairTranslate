@@ -1,7 +1,10 @@
-import { trackDeep } from "@solid-primitives/deep";
-import type { Accessor } from "solid-js";
-import { createEffect, createSignal } from "solid-js";
-import { produce, type StoreSetter, unwrap } from "solid-js/store";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	deep,
+	snapshot,
+} from "solid-js";
 import type { ServiceSettings, ServicesSettings } from "~/utils/settings";
 
 export interface UseServiceManagementReturn<T extends ServiceSettings> {
@@ -17,19 +20,14 @@ export interface UseServiceManagementReturn<T extends ServiceSettings> {
 
 export function useServiceManagement<T extends ServiceSettings>(
 	getServices: () => Record<string, T>,
-	setServices: (updater: StoreSetter<ServicesSettings>) => void,
+	mutateServices: (mutator: (draft: ServicesSettings) => void) => void,
 ): UseServiceManagementReturn<T> {
 	const [showModal, setShowModal] = createSignal(false);
 	const [editingService, setEditingService] = createSignal<
 		[string, T] | undefined
 	>();
-	const [services, setServicesList] = createSignal<[string, T][]>([]);
 
-	createEffect(() => {
-		const servicesData = getServices();
-		const unwrapped = unwrap(trackDeep(servicesData));
-		setServicesList(Object.entries(unwrapped));
-	});
+	const services = createMemo(() => Object.entries(deep(getServices())));
 
 	const handleAddService = () => {
 		setEditingService(undefined);
@@ -39,28 +37,23 @@ export function useServiceManagement<T extends ServiceSettings>(
 	const handleEditService = (serviceId: string) => {
 		const service = getServices()[serviceId];
 		if (service) {
-			setEditingService([serviceId, service]);
+			setEditingService([serviceId, structuredClone(snapshot(service))]);
 			setShowModal(true);
 		}
 	};
 
 	const handleDeleteService = (serviceId: string) => {
-		setServices(
-			produce((data) => {
-				delete data[serviceId];
-			}),
-		);
+		mutateServices((draft) => {
+			delete draft[serviceId];
+		});
 	};
 
 	const handleSaveService = (config: T) => {
-		const e = editingService();
-		if (e) {
-			const [id, _] = e;
-			setServices((data) => ({ ...data, [id]: config }));
-		} else {
-			const newId = crypto.randomUUID();
-			setServices((data) => ({ ...data, [newId]: config }));
-		}
+		const current = editingService();
+		const id = current ? current[0] : crypto.randomUUID();
+		mutateServices((draft) => {
+			draft[id] = structuredClone(snapshot(config));
+		});
 	};
 
 	const handleCloseModal = () => {

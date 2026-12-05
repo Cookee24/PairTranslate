@@ -1,148 +1,191 @@
-import { Check, CircleX } from "lucide-solid";
 import {
-	createSignal,
-	type JSX,
-	onCleanup,
-	onMount,
-	splitProps,
-} from "solid-js";
-import { Loading } from "~/components/Loading";
-import { Menu } from "~/components/Menu";
+	Cpu,
+	Languages,
+	MousePointerClick,
+	Server,
+	Shield,
+	SlidersHorizontal,
+	Wrench,
+	X,
+} from "@lucide/solid";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For, Show } from "solid-js";
+import { Button } from "~/components/Button";
+import type { OptionsRoute } from "~/hooks/hash-route";
 import { useSettings } from "~/hooks/settings";
-import { cn } from "~/utils/cn";
 import { t } from "~/utils/i18n";
 
-interface ItemProps {
-	children?: JSX.Element;
-	navId: string;
+declare const __APP_VERSION__: string;
+
+export interface NavProps {
+	activeRoute: OptionsRoute;
+	onNavigate: (route: OptionsRoute) => void;
+	mobileOpen: boolean;
+	onCloseMobile: () => void;
 }
 
-interface RootProps extends JSX.HTMLAttributes<HTMLDivElement> {
-	drawerId: string;
+interface NavGroup {
+	label: () => string;
+	items: {
+		id: OptionsRoute;
+		label: () => string;
+		icon: () => JSX.Element;
+	}[];
 }
 
-const Root = (props: RootProps) => {
-	const [local, rest] = splitProps(props, ["children", "class", "drawerId"]);
-	return (
-		<div class="drawer-side" {...rest}>
-			<label
-				for={local.drawerId}
-				aria-label="close sidebar"
-				class="drawer-overlay"
-			/>
-			<aside
-				class={cn(
-					"min-h-full w-72 lg:w-80 bg-base-100 text-base-content border-r border-base-300",
-					local.class,
-				)}
-			>
-				<div class="flex h-full flex-col">
-					<div class="border-b border-base-200 px-6 pb-4 pt-6">
-						<p class="text-xs font-semibold uppercase tracking-wide text-base-content/60">
-							{t("settings.title")}
-						</p>
-						<p class="text-2xl font-bold text-base-content">{t("meta.name")}</p>
-						<p class="mt-1 text-xs text-base-content/60">
-							{t("meta.description")}
-						</p>
-					</div>
-					<div class="px-4 pt-4">
-						<Status />
-					</div>
-					<Menu.Root class="w-full menu-lg flex-1 gap-1 px-2 py-4">
-						{local.children}
-					</Menu.Root>
-				</div>
-			</aside>
-		</div>
-	);
-};
-
-const callbackMap = new WeakMap<
-	HTMLElement,
-	(isIntersecting: boolean) => void
->();
-
-const observer = new IntersectionObserver(
-	(entries) => {
-		entries.forEach((entry) => {
-			const callback = callbackMap.get(entry.target as HTMLElement);
-			callback?.(entry.isIntersecting);
-		});
+const NAV_GROUPS: NavGroup[] = [
+	{
+		label: () => t("options.nav.groupPreferences"),
+		items: [
+			{
+				id: "general",
+				label: () => t("nav.general"),
+				icon: () => (
+					<SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />
+				),
+			},
+			{
+				id: "translation",
+				label: () => t("nav.translation"),
+				icon: () => (
+					<Languages size={16} strokeWidth={1.75} aria-hidden="true" />
+				),
+			},
+			{
+				id: "interactions",
+				label: () => t("nav.interactions"),
+				icon: () => (
+					<MousePointerClick size={16} strokeWidth={1.75} aria-hidden="true" />
+				),
+			},
+		],
 	},
 	{
-		root: null,
-		rootMargin: "0px",
-		threshold: 0.6,
+		label: () => t("options.nav.groupEngines"),
+		items: [
+			{
+				id: "services",
+				label: () => t("nav.services"),
+				icon: () => <Server size={16} strokeWidth={1.75} aria-hidden="true" />,
+			},
+			{
+				id: "website-rules",
+				label: () => t("nav.websiteRules"),
+				icon: () => <Shield size={16} strokeWidth={1.75} aria-hidden="true" />,
+			},
+		],
 	},
-);
+	{
+		label: () => t("options.nav.groupSystem"),
+		items: [
+			{
+				id: "system",
+				label: () => t("nav.system"),
+				icon: () => <Wrench size={16} strokeWidth={1.75} aria-hidden="true" />,
+			},
+		],
+	},
+];
 
-const Item = (props: ItemProps) => {
-	const [active, setActive] = createSignal(false);
-	const handleClick = () => {
-		const element = document.querySelector(`[data-nav='${props.navId}']`);
-		element?.scrollIntoView({ behavior: "smooth" });
-	};
+export default (props: NavProps) => {
+	const { saving, error } = useSettings();
 
-	onMount(() => {
-		const element = document.querySelector(
-			`[data-nav='${props.navId}']`,
-		) as HTMLElement | null;
-
-		if (element) {
-			callbackMap.set(element, (isIntersecting: boolean) => {
-				setActive(isIntersecting);
-			});
-			observer.observe(element);
-			onCleanup(() => {
-				observer.unobserve(element);
-				callbackMap.delete(element);
-			});
+	const statusInfo = createMemo(() => {
+		const err = error();
+		if (err) {
+			return { variant: "error" as const, label: err };
 		}
+		if (saving()) {
+			return { variant: "saving" as const, label: t("common.saving") };
+		}
+		return { variant: "saved" as const, label: t("common.allChangesSaved") };
 	});
 
 	return (
-		<Menu.Item>
-			<button
-				type="button"
-				onClick={handleClick}
-				class={cn(
-					"flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition hover:bg-base-200",
-					active() ? "bg-primary/10 text-primary" : "text-base-content/70",
-				)}
+		<>
+			<Show when={props.mobileOpen}>
+				<button
+					type="button"
+					tabindex={-1}
+					class="pt-sidebar-backdrop"
+					aria-label={t("options.nav.closeMenu")}
+					onClick={() => props.onCloseMobile()}
+				/>
+			</Show>
+
+			<aside
+				aria-label={t("settings.title")}
+				class={["pt-sidebar", { "pt-sidebar--open": props.mobileOpen }]}
 			>
-				{props.children}
-			</button>
-		</Menu.Item>
+				<div class="pt-sidebar__header">
+					<div class="pt-sidebar__brand-row">
+						<div class="pt-sidebar__brand">
+							<span class="pt-sidebar__logo" aria-hidden="true">
+								<Cpu size={16} strokeWidth={1.75} />
+							</span>
+							<div class="pt-stack pt-stack--xs">
+								<span class="pt-sidebar__title">{t("meta.name")}</span>
+								<span class="pt-sidebar__version">v{__APP_VERSION__}</span>
+							</div>
+						</div>
+
+						<Button
+							size="xs"
+							variant="ghost"
+							iconOnly
+							class="pt-sidebar__close"
+							aria-label={t("options.nav.closeMenu")}
+							onClick={() => props.onCloseMobile()}
+						>
+							<X size={16} strokeWidth={1.75} aria-hidden="true" />
+						</Button>
+					</div>
+
+					<div
+						class={[
+							"pt-status-pill",
+							`pt-status-pill--${statusInfo().variant}`,
+						]}
+						role="status"
+					>
+						<span class="pt-status-pill__dot" aria-hidden="true" />
+						<span class="pt-truncate">{statusInfo().label}</span>
+					</div>
+				</div>
+
+				<nav class="pt-sidebar__nav">
+					<For each={NAV_GROUPS} keyed={false}>
+						{(group) => (
+							<div class="pt-sidebar__group">
+								<span class="pt-sidebar__group-label">{group().label()}</span>
+								<For each={group().items} keyed={false}>
+									{(item) => {
+										const isActive = () => props.activeRoute === item().id;
+										return (
+											<a
+												href={`#/${item().id}`}
+												data-section={item().id}
+												aria-current={isActive() ? "page" : undefined}
+												class={[
+													"pt-sidebar__link",
+													{ "pt-sidebar__link--active": isActive() },
+												]}
+												onClick={(e) => {
+													e.preventDefault();
+													props.onNavigate(item().id);
+												}}
+											>
+												{item().icon()}
+												<span>{item().label()}</span>
+											</a>
+										);
+									}}
+								</For>
+							</div>
+						)}
+					</For>
+				</nav>
+			</aside>
+		</>
 	);
 };
-
-interface StatusProps extends JSX.HTMLAttributes<HTMLDivElement> {}
-
-const Status = (props: StatusProps) => {
-	const [local, divProps] = splitProps(props, ["class"]);
-	const { loading, error } = useSettings();
-	return (
-		<div
-			{...divProps}
-			class={cn(
-				"flex items-center gap-2 rounded-box px-3 py-2 text-xs font-semibold",
-				!loading() && !error() && "bg-success text-success-content",
-				loading() && "bg-info text-info-content",
-				error() && "bg-error text-error-content",
-				local.class,
-			)}
-		>
-			{loading() && <Loading size="xs" />}
-			{error() && <CircleX size={16} />}
-			{!loading() && !error() && <Check size={16} />}
-			<span>
-				{loading() && t("common.loading")}
-				{error() && error()}
-				{!loading() && !error() && t("common.allChangesSaved")}
-			</span>
-		</div>
-	);
-};
-
-export default { Root, Item, Status };

@@ -6,30 +6,38 @@ import type * as s from "./def";
 import { SETTINGS_VERSION } from "./version";
 
 /**
- * Generate default basic settings
+ * Generate default general settings
  */
-export function generateBasicSettings(): s.BasicSettings {
+export function generateGeneralSettings(): s.GeneralSettings {
 	return {
 		enabled: true,
 		theme: "system",
-		selectionPopupEnabled: true,
-		autoPin: false,
-		floatingBallEnabled: true,
-		floatingBallPosition: {
-			side: "right",
-			top: 20,
-		},
-		keyboardShortcutEnabled: true,
-		keyboardShortcut: "Alt+T",
-		selectionTranslateEnabled: true,
-		selectionTranslateModifier: getDefaultModifierKey(),
-		inputTranslateEnabled: true,
 		progressIndicationEnabled: true,
 		translationStyle: {
 			bold: false,
 			italic: false,
 			underline: false,
 		},
+	};
+}
+
+/**
+ * Generate default interactions settings
+ */
+export function generateInteractionsSettings(): s.InteractionsSettings {
+	return {
+		floatingBallEnabled: true,
+		floatingBallPosition: {
+			side: "right",
+			top: 20,
+		},
+		selectionPopupEnabled: true,
+		autoPin: false,
+		selectionTranslateEnabled: true,
+		selectionTranslateModifier: getDefaultModifierKey(),
+		inputTranslateEnabled: true,
+		keyboardShortcutEnabled: true,
+		keyboardShortcut: "Alt+T",
 	};
 }
 
@@ -44,7 +52,6 @@ export function generateTranslateSettings(): s.TranslateSettings {
 		targetLang: targetLang,
 		filterInteractive: true,
 		translationMode: "parallel",
-		inTextTranslateIconEnabled: true,
 		translateFullPage: false,
 		inTextTranslateModel: MS_TRANSLATOR_ID,
 		floatingTranslateModel: MS_TRANSLATOR_ID,
@@ -97,8 +104,9 @@ export function generateQueueControlSettings(): s.QueueControlSettings {
 export function generateDefaultSettings(): s.SettingsSchema {
 	return {
 		__v: SETTINGS_VERSION,
-		basic: generateBasicSettings(),
+		general: generateGeneralSettings(),
 		translate: generateTranslateSettings(),
+		interactions: generateInteractionsSettings(),
 		services: generateServicesSettings(),
 		websiteRules: generateWebsiteRuleSettings(),
 		queue: generateQueueControlSettings(),

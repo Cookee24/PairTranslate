@@ -6,11 +6,18 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"includes": [
-			"**",
-			"!public",
-			"!assets/*.css" // Tailwind CSS
-		]
+		"includes": ["**", "!public"]
+	},
+	"css": {
+		"parser": {
+			"cssModules": false
+		},
+		"formatter": {
+			"enabled": true
+		},
+		"linter": {
+			"enabled": true
+		}
 	},
 	"markdown": {
 		"formatter": {
@@ -19,7 +26,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["**/*.test.ts"],
+			"includes": ["**/*.test.ts", "**/*.test.tsx"],
 			"linter": {
 				"rules": {
 					"suspicious": "off",
@@ -30,12 +37,13 @@
 	],
 	"linter": {
 		"rules": {
+			"preset": "recommended",
 			"suspicious": {
-				"noTsIgnore": "off"
+				"noTsIgnore": "error"
 			},
 			"a11y": {
-				"noStaticElementInteractions": "off",
-				"noLabelWithoutControl": "off",
+				"noStaticElementInteractions": "warn",
+				"noLabelWithoutControl": "error",
 				"noSvgWithoutTitle": "off"
 			}
 		}

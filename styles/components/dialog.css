@@ -1,0 +1,96 @@
+@layer components {
+	.pt-dialog {
+		margin: auto;
+		padding: 0;
+		border: 1px solid var(--pt-border);
+		border-radius: var(--pt-radius-lg);
+		background-color: var(--pt-bg-elevated);
+		color: var(--pt-ink);
+		box-shadow: var(--pt-shadow-lg);
+		width: calc(100vw - 32px);
+		max-width: 560px;
+		max-height: min(88vh, 840px);
+		overflow: hidden;
+		opacity: 0;
+		transform: translateY(6px) scale(0.985);
+		transition:
+			opacity var(--pt-duration-base) var(--pt-ease-out),
+			transform var(--pt-duration-spring) var(--pt-ease-spring),
+			display var(--pt-duration-base) allow-discrete,
+			overlay var(--pt-duration-base) allow-discrete;
+	}
+
+	.pt-dialog[open] {
+		display: flex;
+		flex-direction: column;
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+
+	@starting-style {
+		.pt-dialog[open] {
+			opacity: 0;
+			transform: translateY(6px) scale(0.985);
+		}
+	}
+
+	.pt-dialog::backdrop {
+		background-color: var(--pt-bg-backdrop);
+		backdrop-filter: blur(2px);
+	}
+
+	.pt-dialog--sm {
+		max-width: 440px;
+	}
+
+	.pt-dialog--md {
+		max-width: 620px;
+	}
+
+	.pt-dialog--lg {
+		max-width: 780px;
+	}
+
+	.pt-dialog--xl {
+		max-width: 920px;
+	}
+
+	.pt-dialog__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--pt-space-3);
+		padding: var(--pt-space-4) var(--pt-space-5);
+		border-bottom: 1px solid var(--pt-border-subtle);
+		flex-shrink: 0;
+	}
+
+	.pt-dialog__title {
+		font-family: var(--pt-font-serif);
+		font-size: var(--pt-text-lg);
+		font-weight: 600;
+		color: var(--pt-ink);
+		line-height: var(--pt-leading-tight);
+	}
+
+	.pt-dialog__body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding: var(--pt-space-5);
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-4);
+	}
+
+	.pt-dialog__footer {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--pt-space-2);
+		padding: var(--pt-space-3) var(--pt-space-5);
+		border-top: 1px solid var(--pt-border-subtle);
+		background-color: var(--pt-bg-surface);
+		flex-shrink: 0;
+	}
+}

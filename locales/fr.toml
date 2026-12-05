@@ -5,19 +5,21 @@ description = "Une extension de navigateur pour la traduction côte à côte des
 # Navigation
 
 [nav]
-basic = "Paramètres de Base"
-translation = "Services de Traduction"
-flowControl = "Contrôle de Flux"
-llmServices = "Services LLM"
-traditionalServices = "Traduction Traditionnelle"
+general = "Général et Apparence"
+translation = "Traduction et Modèles"
+interactions = "Interactions et Raccourcis"
+services = "Services de Traduction"
 websiteRules = "Règles de Sites Web"
-advanced = "Paramètres Avancés"
-about = "À Propos"
+system = "Données et À Propos"
 website = "Site Web"
 
 [popup.navigation]
 openOptions = "Plus de paramètres"
 openTranslatorWindow = "Ouvrir la fenêtre du traducteur"
+
+[popup.tabs]
+global = "Global"
+website = "Ce site"
 
 [translatorWindow]
 [translatorWindow.title]
@@ -36,6 +38,7 @@ result = "Les traductions apparaissent ici"
 title = "Historique des traductions"
 clear = "Effacer l'historique"
 empty = "Aucune traduction enregistrée pour le moment"
+toggle = "Afficher/masquer l'historique"
 
 [translatorWindow.errors]
 emptyInput = "Saisissez un texte à traduire d'abord"
@@ -50,6 +53,16 @@ toggleMarkdown = "Basculer le rendu Markdown"
 
 [translatorWindow.messages]
 copyFailed = "Échec de la copie"
+copied = "Copié"
+
+[translatorWindow.status]
+ready = "Prêt"
+streaming = "Diffusion"
+
+[translatorWindow.labels]
+charCount = "$1 caractères"
+source = "Source"
+translation = "Traduction"
 
 # Common UI Elements
 
@@ -61,6 +74,7 @@ edit = "Modifier"
 delete = "Supprimer"
 close = "Fermer"
 loading = "Chargement..."
+saving = "Enregistrement..."
 processing = "Traitement..."
 enabled = "Activé"
 disabled = "Désactivé"
@@ -90,6 +104,8 @@ globalDefault = "Par Défaut Global"
 resetSection = "Réinitialiser la section"
 yes = "Oui"
 no = "Non"
+openMenu = "Ouvrir le menu"
+closeMenu = "Fermer le menu"
 
 [popup.domainTimer]
 keepUntil = "Maintenir la traduction activée jusqu'à"
@@ -101,6 +117,7 @@ untilClose = "Jusqu'à la fermeture du navigateur"
 closeBrowser = "Fermer le navigateur"
 afterMinutes = "Dans $1 min"
 afterHours = "Dans $1 h"
+clear = "Effacer le minuteur"
 
 [migrationError]
 title = "Les paramètres doivent être réinitialisés"
@@ -115,8 +132,38 @@ resetFailed = "Impossible de réinitialiser les paramètres. Veuillez réessayer
 title = "Paramètres"
 sectionResetConfirm = "Réinitialiser cette section à ses valeurs par défaut ?"
 
+[settings.general]
+title = "Général et Apparence"
+description = "Contrôlez l'activation, le thème, l'indicateur de progression et le style du texte traduit."
+statusCardTitle = "État de l'Extension"
+statusCardDesc = "Interrupteur principal pour activer ou désactiver PairTranslate sur les pages Web."
+appearanceCardTitle = "Apparence et Retours"
+appearanceCardDesc = "Personnalisez le thème de l'interface et les indicateurs de progression."
+
+[settings.interactions]
+title = "Interactions et Raccourcis"
+description = "Configurez la bulle flottante, le menu de sélection, les déclencheurs et les raccourcis."
+floatingBallCardTitle = "Bulle Flottante"
+floatingBallCardDesc = "Bouton d'activation rapide ancré sur le côté des pages Web."
+selectionCardTitle = "Sélection et Infobulle"
+selectionCardDesc = "Contrôlez ce qui s'affiche lors d'une sélection ou de l'appui sur une touche modificatrice."
+triggersCardTitle = "Déclencheurs en Page et Saisie"
+triggersCardDesc = "Gérez la traduction des champs de saisie."
+shortcutsCardTitle = "Raccourcis Clavier"
+shortcutsCardDesc = "Définissez les raccourcis pour traduire la page ou les champs de saisie."
+
+[settings.servicesPage]
+title = "Services de Traduction et Flux"
+description = "Configurez les fournisseurs LLM, les API traditionnelles, les limites de débit et le cache."
+
+[settings.system]
+title = "Données et À Propos"
+description = "Gérez le cache, la sauvegarde/réinitialisation et les informations sur l'extension."
+cacheHint = "Les traductions en cache sont stockées localement dans votre navigateur."
+
 [settings.basic]
 title = "Paramètres de Base"
+description = "Gérez l'activation de l'extension, le thème, la bulle flottante, les raccourcis et les interactions."
 enableExtension = "Activer l'Extension"
 enableExtensionDesc = "Activer ou désactiver l'extension de traduction"
 theme = "Thème"
@@ -159,6 +206,7 @@ openTranslatorPopup = "Ouvrir la fenêtre de traduction"
 
 [settings.advanced]
 title = "Paramètres Avancés"
+description = "Gérez le cache de traduction, l'import/export et la réinitialisation des paramètres."
 cleanCache = "Vider le Cache"
 cleanCacheDesc = "Effacer toutes les données du cache de traduction. Cela peut ralentir temporairement les traductions lors de la reconstruction du cache."
 clearingCache = "Vidage..."
@@ -187,6 +235,7 @@ backupRestoreDesc = "Exportez, importez ou réinitialisez vos paramètres."
 
 [settings.translation]
 title = "Paramètres de Traduction"
+description = "Choisissez les langues par défaut, le mode d'affichage et les modèles de traduction."
 concurrentRequests = "Demandes Concurrentes"
 concurrentRequestsDesc = "Nombre de demandes de traduction simultanées"
 cacheSize = "Taille du Cache"
@@ -195,6 +244,14 @@ maxBatchSize = "Taille Maximale du Lot"
 maxBatchSizeDesc = "Nombre maximum de textes à traduire en un seul lot"
 sourceLanguage = "Langue Source"
 targetLanguage = "Langue Cible"
+inputTargetLanguage = "Langue Cible de Saisie"
+inputTargetLanguageDesc = "Langue cible par défaut lors de la traduction dans un champ de saisie."
+languagesCardTitle = "Langues par Défaut"
+languagesCardDesc = "Définissez les langues source et cible pour les pages Web et les champs de saisie."
+behaviorCardTitle = "Mode d'Affichage et Portée"
+behaviorCardDesc = "Choisissez comment insérer les traductions et quels éléments de page traduire."
+modelsCardTitle = "Attribution des Modèles"
+modelsCardDesc = "Attribuez un service de traduction ou d'explication pour chaque scénario."
 autoDetect = "Détection Automatique"
 noModel = "Pas de Modèle"
 translationMode = "Mode de Traduction"
@@ -222,8 +279,6 @@ filterInteractive = "Filtrer les Éléments Interactifs"
 filterInteractiveDesc = "Ignorer les éléments interactifs comme les boutons, les en-têtes, la navigation et les pieds de page pour éviter les traductions indésirables"
 translateFullPage = "Portée de Traduction"
 translateFullPageDesc = "Lorsque coché, traduit le contenu de la page complète; lorsque non coché, traduit uniquement le contenu visible"
-inTextTranslateIcon = "Afficher l’icône de traduction dans le texte"
-inTextTranslateIconDesc = "Afficher l’icône de traduction avant chaque paragraphe traduit"
 selectionTranslateEnabled = "$1 + Clic/Glissement de souris pour traduire"
 selectionTranslateHintSuffix = "+ Clic/Glissement de souris pour traduire"
 [settings.flowControl]
@@ -248,6 +303,7 @@ reset = "Réinitialiser les champs"
 
 [settings.llmServices]
 title = "Services LLM"
+description = "Configurez les points de terminaison OpenAI, Anthropic, Gemini et modèles compatibles."
 addService = "Ajouter un Service"
 editService = "Modifier le Service"
 deleteService = "Supprimer le Service"
@@ -296,6 +352,7 @@ gemini = "Google Gemini"
 
 [settings.traditionalServices]
 title = "Services de Traduction Traditionnelle"
+description = "Configurez les API de traduction traditionnelle et la traduction intégrée du navigateur."
 addService = "Ajouter un Service"
 editService = "Modifier le Service"
 deleteService = "Supprimer le Service"
@@ -368,6 +425,13 @@ deepl = "DeepL"
 deeplx = "DeepLX"
 browser = "Intégré du Navigateur"
 
+[options.nav]
+openMenu = "Ouvrir le menu de navigation"
+closeMenu = "Fermer le menu de navigation"
+groupPreferences = "Préférences"
+groupEngines = "Moteurs et Règles"
+groupSystem = "Système"
+
 [options.websiteRules]
 title = "Règles de Sites Web"
 description = "Configurer les règles de traduction pour des sites Web spécifiques"
@@ -386,6 +450,7 @@ discardChanges = "Abandonner les Changements"
 
 [settings.about]
 title = "À Propos de PairTranslate"
+descriptionTextSummary = "Informations de version, fonctionnalités, liens du projet et mentions tierces."
 version = "Version"
 description = "Description"
 descriptionText = """
@@ -431,6 +496,11 @@ contextMean = "Signification du Contexte"
 mean = "Signification"
 fetchModels = "Récupérer les Modèles"
 copyAsMarkdown = "Copier en Markdown"
+pin = "Épingler la fenêtre"
+unpin = "Détacher la fenêtre"
+playAudio = "Lire la prononciation"
+stopAudio = "Arrêter la prononciation"
+translationActions = "Actions de traduction"
 
 [dictionary.tabs]
 overview = "Aperçu"

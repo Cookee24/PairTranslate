@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { isInput } from "~/utils/is-input";
 import { getDefaultModifierKey, type ModifierKey } from "~/utils/modifier";
 
@@ -92,7 +92,7 @@ function matchesShortcut(
 	}
 
 	if (shortcut.altKey) {
-		const code = event.code.toLowerCase(); // e.g., "keys", "digit1"
+		const code = event.code.toLowerCase();
 
 		if (code === `key${normalizedShortcutKey}`) {
 			return true;
@@ -116,12 +116,10 @@ export function createKeyboardShortcut(
 	callback: (event: KeyboardEvent, inInput: boolean) => void,
 	options: KeyboardShortcutOptions = {},
 ): void {
-	const {
-		enabled = () => true,
-		preventDefault = true,
-		stopPropagation = true,
-		allowInInput = false,
-	} = options;
+	const enabled = options.enabled ?? (() => true);
+	const preventDefault = options.preventDefault ?? true;
+	const stopPropagation = options.stopPropagation ?? true;
+	const allowInInput = options.allowInInput ?? false;
 
 	const parsedShortcut = createMemo(() => parseShortcut(shortcutString()));
 
@@ -148,15 +146,14 @@ export function createKeyboardShortcut(
 		}
 	};
 
-	createEffect(() => {
-		if (enabled()) {
-			document.addEventListener("keydown", handleKeyDown, { capture: true });
-			onCleanup(() => {
-				document.removeEventListener("keydown", handleKeyDown, {
-					capture: true,
-				});
+	createEffect(enabled, (isEnabled) => {
+		if (!isEnabled) return;
+		document.addEventListener("keydown", handleKeyDown, { capture: true });
+		return () => {
+			document.removeEventListener("keydown", handleKeyDown, {
+				capture: true,
 			});
-		}
+		};
 	});
 }
 
@@ -166,9 +163,11 @@ export function createModifierKey(
 ): Accessor<boolean> {
 	const [isPressed, setIsPressed] = createSignal(false);
 
-	createEffect(() => {
-		const targetKey = modifierKey();
-		if (!targetKey) return;
+	createEffect(modifierKey, (targetKey) => {
+		if (!targetKey) {
+			setIsPressed(false);
+			return;
+		}
 
 		const handleKey = (event: KeyboardEvent, pressed: boolean) => {
 			if (event.key === targetKey) {
@@ -184,12 +183,12 @@ export function createModifierKey(
 		document.addEventListener("keyup", onUp);
 		window.addEventListener("blur", onBlur);
 
-		onCleanup(() => {
+		return () => {
 			setIsPressed(false);
 			document.removeEventListener("keydown", onDown);
 			document.removeEventListener("keyup", onUp);
 			window.removeEventListener("blur", onBlur);
-		});
+		};
 	});
 
 	return isPressed;

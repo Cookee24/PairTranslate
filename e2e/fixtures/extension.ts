@@ -106,7 +106,7 @@ export const test = base.extend<ExtensionFixtures>({
 		await server.close();
 	},
 
-	context: async ({ mockServer }, use) => {
+	context: async ({ hasTouch, mockServer }, use) => {
 		const userDataDir = await mkdtemp(
 			path.join(tmpdir(), "pairtranslate-e2e-"),
 		);
@@ -115,6 +115,7 @@ export const test = base.extend<ExtensionFixtures>({
 		const context = await chromium.launchPersistentContext(userDataDir, {
 			channel: "chromium",
 			headless,
+			hasTouch,
 			locale: "en-US",
 			viewport: { width: 1280, height: 800 },
 			args: [
@@ -252,7 +253,10 @@ export const test = base.extend<ExtensionFixtures>({
 		await use(async () => {
 			const page = await context.newPage();
 			await page.goto(`chrome-extension://${extensionId}/options.html`);
-			await page.locator('[data-nav="basic"]').waitFor({ state: "visible" });
+			await page
+				.getByRole("main")
+				.locator('[data-section="general"]')
+				.waitFor({ state: "visible" });
 			return page;
 		});
 	},
@@ -302,7 +306,7 @@ export const test = base.extend<ExtensionFixtures>({
 				}, activeUrl);
 			}
 			await page.goto(`chrome-extension://${extensionId}/popup.html`);
-			await page.locator(".btn-circle").first().waitFor({ state: "visible" });
+			await page.getByRole("button").first().waitFor({ state: "visible" });
 			return page;
 		});
 	},
@@ -332,7 +336,10 @@ export const test = base.extend<ExtensionFixtures>({
 			// Trigger background lazy initializeSettings() via a lightweight extension ping
 			const helperPage = await context.newPage();
 			await helperPage.goto(`chrome-extension://${extensionId}/options.html`);
-			await helperPage.locator('[data-nav="basic"]').waitFor();
+			await helperPage
+				.getByRole("main")
+				.locator('[data-section="general"]')
+				.waitFor();
 			await helperPage.close();
 
 			return (await serviceWorker.evaluate(async () => {

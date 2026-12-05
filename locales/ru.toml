@@ -5,19 +5,21 @@ description = "Расширение браузера для параллельн
 # Navigation
 
 [nav]
-basic = "Основные Параметры"
-translation = "Сервисы Перевода"
-flowControl = "Контроль Потока"
-llmServices = "Сервисы LLM"
-traditionalServices = "Традиционный Перевод"
+general = "Общие и Внешний Вид"
+translation = "Перевод и Модели"
+interactions = "Взаимодействие и Клавиши"
+services = "Сервисы Перевода"
 websiteRules = "Правила Веб-сайтов"
-advanced = "Дополнительные Параметры"
-about = "О Программе"
+system = "Данные и О Программе"
 website = "Веб-сайт"
 
 [popup.navigation]
 openOptions = "Больше параметров"
 openTranslatorWindow = "Открыть всплывающее окно переводчика"
+
+[popup.tabs]
+global = "Общие"
+website = "Этот сайт"
 
 [translatorWindow]
 [translatorWindow.title]
@@ -36,6 +38,7 @@ result = "Здесь появятся переводы"
 title = "История переводов"
 clear = "Очистить историю"
 empty = "Переводы еще не сохранены"
+toggle = "Переключить историю"
 
 [translatorWindow.errors]
 emptyInput = "Сначала введите текст для перевода"
@@ -50,6 +53,16 @@ toggleMarkdown = "Переключить отображение Markdown"
 
 [translatorWindow.messages]
 copyFailed = "Не удалось скопировать"
+copied = "Скопировано"
+
+[translatorWindow.status]
+ready = "Готово"
+streaming = "Поток"
+
+[translatorWindow.labels]
+charCount = "$1 симв."
+source = "Исходный текст"
+translation = "Перевод"
 
 # Common UI Elements
 
@@ -61,6 +74,7 @@ edit = "Редактировать"
 delete = "Удалить"
 close = "Закрыть"
 loading = "Загрузка..."
+saving = "Сохранение..."
 processing = "Обработка..."
 enabled = "Включено"
 disabled = "Отключено"
@@ -90,6 +104,8 @@ globalDefault = "Глобальный Стандарт"
 resetSection = "Сбросить Раздел"
 yes = "Да"
 no = "Нет"
+openMenu = "Открыть меню"
+closeMenu = "Закрыть меню"
 
 [popup.domainTimer]
 keepUntil = "Сохранить перевод включенным до"
@@ -101,6 +117,7 @@ untilClose = "До закрытия браузера"
 closeBrowser = "Закройте браузер"
 afterMinutes = "Через $1 мин"
 afterHours = "Через $1 часов"
+clear = "Сбросить таймер"
 
 [migrationError]
 title = "Параметры нужно сбросить"
@@ -115,8 +132,38 @@ resetFailed = "Ошибка при сбросе параметров. Пожал
 title = "Параметры"
 sectionResetConfirm = "Сбросить этот раздел на значения по умолчанию?"
 
+[settings.general]
+title = "Общие и Внешний Вид"
+description = "Управление включением расширения, темой, индикатором прогресса и стилем перевода."
+statusCardTitle = "Состояние Расширения"
+statusCardDesc = "Главный переключатель для включения или отключения PairTranslate на веб-страницах."
+appearanceCardTitle = "Внешний Вид и Индикация"
+appearanceCardDesc = "Настройте тему интерфейса и отображение прогресса перевода на странице."
+
+[settings.interactions]
+title = "Взаимодействие и Клавиши"
+description = "Настройка плавающей кнопки, меню выделения, триггеров, полей ввода и горячих клавиш."
+floatingBallCardTitle = "Плавающая Кнопка"
+floatingBallCardDesc = "Кнопка быстрого переключения, закреплённая сбоку веб-страниц."
+selectionCardTitle = "Выделение и Всплывающее Окно"
+selectionCardDesc = "Управление меню выделения текста и переводом с клавишей-модификатором."
+triggersCardTitle = "Триггеры на Странице и в Полях Ввода"
+triggersCardDesc = "Управление переводом в полях ввода."
+shortcutsCardTitle = "Горячие Клавиши"
+shortcutsCardDesc = "Настройте сочетания клавиш для перевода страниц и полей ввода."
+
+[settings.servicesPage]
+title = "Сервисы Перевода и Поток"
+description = "Настройка LLM-провайдеров, традиционных API, глобальных ограничений и кэша."
+
+[settings.system]
+title = "Данные и О Программе"
+description = "Управление кэшем перевода, резервным копированием, сбросом и информацией о расширении."
+cacheHint = "Кэшированные переводы хранятся локально в вашем браузере."
+
 [settings.basic]
 title = "Основные Параметры"
+description = "Управляйте включением расширения, темой, плавающей кнопкой, горячими клавишами и взаимодействием."
 enableExtension = "Включить Расширение"
 enableExtensionDesc = "Включить или отключить расширение перевода"
 theme = "Тема"
@@ -159,6 +206,7 @@ openTranslatorPopup = "Открыть всплывающее окно перев
 
 [settings.advanced]
 title = "Дополнительные Параметры"
+description = "Управляйте кэшем переводов, импортом/экспортом и полным сбросом настроек."
 cleanCache = "Очистить Кеш"
 cleanCacheDesc = "Удалить все данные кеша перевода. Это может временно замедлить переводы при перестроении кеша."
 clearingCache = "Очищение..."
@@ -187,6 +235,7 @@ backupRestoreDesc = "Экспортируйте, импортируйте или
 
 [settings.translation]
 title = "Параметры Перевода"
+description = "Выберите языки по умолчанию, режим отображения и модели перевода."
 concurrentRequests = "Одновременные Запросы"
 concurrentRequestsDesc = "Количество одновременных запросов перевода"
 cacheSize = "Размер Кеша"
@@ -195,6 +244,14 @@ maxBatchSize = "Максимальный Размер Пакета"
 maxBatchSizeDesc = "Максимальное количество текстов для перевода в одном пакете"
 sourceLanguage = "Исходный Язык"
 targetLanguage = "Целевой Язык"
+inputTargetLanguage = "Целевой Язык для Полей Ввода"
+inputTargetLanguageDesc = "Целевой язык по умолчанию при переводе текста внутри полей ввода."
+languagesCardTitle = "Языки по Умолчанию"
+languagesCardDesc = "Укажите исходный и целевой языки по умолчанию для страниц и полей ввода."
+behaviorCardTitle = "Режим Отображения и Охват"
+behaviorCardDesc = "Выберите способ вставки перевода и область переводимого содержимого."
+modelsCardTitle = "Назначение Моделей"
+modelsCardDesc = "Назначьте сервис перевода или объяснения для каждого сценария."
 autoDetect = "Автоматическое Определение"
 noModel = "Нет Модели"
 translationMode = "Режим Перевода"
@@ -222,8 +279,6 @@ filterInteractive = "Фильтровать Интерактивные Элем�
 filterInteractiveDesc = "Пропускать интерактивные элементы, такие как кнопки, заголовки, навигация и нижний колонтитул, чтобы избежать нежелательных переводов"
 translateFullPage = "Область Перевода"
 translateFullPageDesc = "Когда отмечено, переводить весь контент страницы; когда не отмечено, переводить только видимый контент"
-inTextTranslateIcon = "Показывать значок перевода в тексте"
-inTextTranslateIconDesc = "Показывать значок перевода перед каждым переведённым абзацем"
 selectionTranslateEnabled = "$1 + клик/перетаскивание мыши для перевода"
 selectionTranslateHintSuffix = "+ клик/перетаскивание мыши для перевода"
 [settings.flowControl]
@@ -248,6 +303,7 @@ reset = "Сбросить Поля"
 
 [settings.llmServices]
 title = "Сервисы LLM"
+description = "Настройте конечные точки OpenAI, Anthropic, Gemini и совместимых LLM."
 addService = "Добавить Сервис"
 editService = "Редактировать Сервис"
 deleteService = "Удалить Сервис"
@@ -296,6 +352,7 @@ gemini = "Google Gemini"
 
 [settings.traditionalServices]
 title = "Сервисы Традиционного Перевода"
+description = "Настройте традиционные API перевода и встроенный переводчик браузера."
 addService = "Добавить Сервис"
 editService = "Редактировать Сервис"
 deleteService = "Удалить Сервис"
@@ -368,6 +425,13 @@ deepl = "DeepL"
 deeplx = "DeepLX"
 browser = "Встроено в Браузер"
 
+[options.nav]
+openMenu = "Открыть меню навигации"
+closeMenu = "Закрыть меню навигации"
+groupPreferences = "Предпочтения"
+groupEngines = "Движки и Правила"
+groupSystem = "Система"
+
 [options.websiteRules]
 title = "Правила Веб-сайтов"
 description = "Настройте правила перевода для конкретных веб-сайтов"
@@ -386,6 +450,7 @@ discardChanges = "Отменить Изменения"
 
 [settings.about]
 title = "О PairTranslate"
+descriptionTextSummary = "Информация о версии, возможностях, ссылках на проект и сторонних сервисах."
 version = "Версия"
 description = "Описание"
 descriptionText = """
@@ -431,6 +496,11 @@ contextMean = "Значение Контекста"
 mean = "Значение"
 fetchModels = "Получить Модели"
 copyAsMarkdown = "Копировать как Markdown"
+pin = "Закрепить окно"
+unpin = "Открепить окно"
+playAudio = "Воспроизвести произношение"
+stopAudio = "Остановить произношение"
+translationActions = "Действия перевода"
 
 [dictionary.tabs]
 overview = "Обзор"

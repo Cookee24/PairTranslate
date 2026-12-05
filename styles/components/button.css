@@ -1,0 +1,193 @@
+@layer components {
+	.pt-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--pt-space-2);
+		border-radius: var(--pt-radius-sm);
+		border: 1px solid var(--pt-border);
+		background-color: var(--pt-bg-surface);
+		color: var(--pt-ink);
+		font-weight: 500;
+		font-size: var(--pt-text-sm);
+		line-height: 1;
+		white-space: nowrap;
+		user-select: none;
+		transition:
+			background-color var(--pt-duration-fast) var(--pt-ease-out),
+			border-color var(--pt-duration-fast) var(--pt-ease-out),
+			color var(--pt-duration-fast) var(--pt-ease-out),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-out),
+			transform var(--pt-duration-fast) var(--pt-ease-out);
+	}
+
+	.pt-btn:where(:hover:not(:disabled)) {
+		background-color: var(--pt-bg-subtle);
+		border-color: var(--pt-border-strong);
+	}
+
+	.pt-btn:where(:active:not(:disabled)) {
+		transform: translateY(0.5px);
+	}
+
+	.pt-btn:disabled {
+		opacity: 0.48;
+		cursor: not-allowed;
+	}
+
+	.pt-btn--xs {
+		height: 26px;
+		padding: 0 var(--pt-space-2);
+		font-size: var(--pt-text-xs);
+		gap: var(--pt-space-1);
+	}
+
+	.pt-btn--sm {
+		height: 32px;
+		padding: 0 var(--pt-space-3);
+		font-size: var(--pt-text-sm);
+	}
+
+	.pt-btn--md {
+		height: 36px;
+		padding: 0 var(--pt-space-4);
+		font-size: var(--pt-text-base);
+	}
+
+	.pt-btn--lg {
+		height: 42px;
+		padding: 0 var(--pt-space-5);
+		font-size: var(--pt-text-md);
+	}
+
+	.pt-btn--icon.pt-btn--xs {
+		width: 26px;
+		padding: 0;
+	}
+
+	.pt-btn--icon.pt-btn--sm {
+		width: 32px;
+		padding: 0;
+	}
+
+	.pt-btn--icon.pt-btn--md {
+		width: 36px;
+		padding: 0;
+	}
+
+	.pt-btn--icon.pt-btn--lg {
+		width: 42px;
+		padding: 0;
+	}
+
+	.pt-btn--circle {
+		border-radius: var(--pt-radius-pill);
+	}
+
+	.pt-btn--full {
+		width: 100%;
+	}
+
+	.pt-btn--primary {
+		background-color: var(--pt-accent);
+		border-color: var(--pt-accent);
+		color: var(--pt-accent-ink);
+		box-shadow: var(--pt-shadow-xs);
+	}
+
+	.pt-btn--primary:hover:not(:disabled) {
+		background-color: var(--pt-accent-hover);
+		border-color: var(--pt-accent-hover);
+	}
+
+	.pt-btn--primary:active:not(:disabled) {
+		background-color: var(--pt-accent-active);
+	}
+
+	.pt-btn--secondary {
+		background-color: var(--pt-bg-subtle);
+		border-color: var(--pt-border);
+		color: var(--pt-ink);
+	}
+
+	.pt-btn--secondary:hover:not(:disabled) {
+		background-color: var(--pt-bg-muted);
+		border-color: var(--pt-border-strong);
+	}
+
+	.pt-btn--outline {
+		background-color: transparent;
+		border-color: var(--pt-border-strong);
+		color: var(--pt-ink);
+	}
+
+	.pt-btn--outline:hover:not(:disabled) {
+		background-color: var(--pt-bg-subtle);
+	}
+
+	.pt-btn--ghost {
+		background-color: transparent;
+		border-color: transparent;
+		color: var(--pt-ink-secondary);
+	}
+
+	.pt-btn--ghost:hover:not(:disabled) {
+		background-color: var(--pt-bg-subtle);
+		border-color: transparent;
+		color: var(--pt-ink);
+	}
+
+	.pt-btn--danger {
+		background-color: var(--pt-danger-soft);
+		border-color: var(--pt-danger-border);
+		color: var(--pt-danger);
+	}
+
+	.pt-btn--danger:hover:not(:disabled) {
+		background-color: var(--pt-danger);
+		border-color: var(--pt-danger);
+		color: var(--pt-ink-inverse);
+	}
+
+	.pt-btn--success {
+		background-color: var(--pt-success-soft);
+		border-color: var(--pt-success-border);
+		color: var(--pt-success);
+	}
+
+	.pt-btn--success:hover:not(:disabled) {
+		background-color: var(--pt-success);
+		border-color: var(--pt-success);
+		color: var(--pt-ink-inverse);
+	}
+
+	.pt-btn--warning {
+		background-color: var(--pt-warning-soft);
+		border-color: var(--pt-warning-border);
+		color: var(--pt-warning);
+	}
+
+	.pt-btn--warning:hover:not(:disabled) {
+		background-color: var(--pt-warning);
+		border-color: var(--pt-warning);
+		color: var(--pt-ink-inverse);
+	}
+
+	.pt-btn-group {
+		display: inline-flex;
+		align-items: center;
+		border-radius: var(--pt-radius-sm);
+		border: 1px solid var(--pt-border);
+		background-color: var(--pt-bg-surface);
+		overflow: hidden;
+	}
+
+	.pt-btn-group > .pt-btn {
+		border: 0;
+		border-radius: 0;
+	}
+
+	.pt-btn-group > .pt-btn + .pt-btn {
+		border-left: 1px solid var(--pt-border);
+	}
+}

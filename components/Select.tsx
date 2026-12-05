@@ -1,131 +1,77 @@
-import {
-	type Component,
-	createSelector,
-	For,
-	type JSX,
-	Show,
-	splitProps,
-} from "solid-js";
-import { tv, type VariantProps } from "tailwind-variants";
-import { cn } from "~/utils/cn";
-
-const selectVariants = tv({
-	base: "select",
-	variants: {
-		variant: {
-			primary: "select-primary",
-			secondary: "select-secondary",
-			accent: "select-accent",
-			info: "select-info",
-			success: "select-success",
-			warning: "select-warning",
-			error: "select-error",
-		},
-		size: {
-			lg: "select-lg",
-			md: "select-md",
-			sm: "select-sm",
-			xs: "select-xs",
-		},
-		error: {
-			true: "select-error",
-		},
-		ghost: {
-			true: "select-ghost",
-		},
-	},
-	compoundVariants: [
-		{
-			ghost: false,
-			class: "select-bordered",
-		},
-	],
-});
+import type { JSX } from "@solidjs/web";
+import { createEffect, For, omit, Show } from "solid-js";
 
 export interface SelectOption {
-	value: string | number;
-	label: string | JSX.Element;
+	value: string;
+	label: string;
 	disabled?: boolean;
 }
 
 export interface SelectProps
-	extends Omit<JSX.SelectHTMLAttributes<HTMLSelectElement>, "size">,
-		VariantProps<typeof selectVariants> {
-	label?: string;
-	helperText?: string;
-	options?: SelectOption[];
-	placeholder?: string;
+	extends Omit<JSX.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+	options?: readonly SelectOption[];
+	size?: "xs" | "sm" | "md" | "lg";
+	variant?: "default" | "ghost";
+	error?: boolean;
 }
 
-export const Select: Component<SelectProps> = (props) => {
-	const [local, selectProps] = splitProps(props, [
+export const Select = (props: SelectProps) => {
+	const rest = omit(
+		props,
+		"options",
 		"size",
 		"variant",
-		"label",
-		"helperText",
 		"error",
-		"options",
-		"placeholder",
 		"class",
 		"children",
-		"ghost",
-	]);
+		"value",
+		"aria-invalid",
+		"ref",
+	);
 
-	const isSelected = createSelector(() => props.value);
+	let selectEl: HTMLSelectElement | undefined;
 
-	const SelectElement = () => (
+	createEffect(
+		() => [props.value, props.options, props.children] as const,
+		([value]) => {
+			if (!selectEl || value === undefined || value === null) return;
+			const target = String(value);
+			if (selectEl.value !== target) {
+				selectEl.value = target;
+			}
+		},
+	);
+
+	return (
 		<select
-			{...selectProps}
-			class={cn(
-				selectVariants({
-					variant: local.variant,
-					size: local.size,
-					error: !!local.error,
-					ghost: local.ghost,
-				}),
-				local.class,
-			)}
+			{...rest}
+			ref={[(el) => (selectEl = el), props.ref]}
+			value={props.value ?? ""}
+			aria-invalid={props.error ? "true" : props["aria-invalid"]}
+			class={[
+				"pt-select",
+				props.size && props.size !== "md"
+					? `pt-select--${props.size}`
+					: undefined,
+				{ "pt-select--ghost": props.variant === "ghost" },
+				props.class,
+			]}
 		>
-			{local.placeholder && (
-				<option disabled selected value="">
-					{local.placeholder}
-				</option>
-			)}
-			<Show when={local.options} fallback={local.children}>
-				<For each={local.options}>
-					{(option) => (
-						<option
-							value={option.value}
-							disabled={option.disabled}
-							selected={isSelected(option.value)}
-						>
-							{option.label}
-						</option>
-					)}
-				</For>
+			<Show when={props.options} fallback={props.children}>
+				{(opts) => (
+					<For each={opts()} keyed={false}>
+						{(opt) => (
+							<option
+								value={opt().value}
+								disabled={opt().disabled}
+								selected={String(props.value ?? "") === String(opt().value)}
+							>
+								{opt().label}
+							</option>
+						)}
+					</For>
+				)}
 			</Show>
 		</select>
 	);
-
-	if (local.label || local.helperText || local.error) {
-		return (
-			<fieldset class="form-control w-full">
-				{local.label && (
-					<legend class="label">
-						<span class="label-text">{local.label}</span>
-					</legend>
-				)}
-				<SelectElement />
-				{(local.helperText || local.error) && (
-					<div class="label">
-						<span class={cn("label-text-alt", local.error && "text-error")}>
-							{local.error || local.helperText}
-						</span>
-					</div>
-				)}
-			</fieldset>
-		);
-	}
-
-	return <SelectElement />;
 };

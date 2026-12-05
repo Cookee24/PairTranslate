@@ -1,5 +1,5 @@
 import { createMemo } from "solid-js";
-import type { TranslationStyleSettings } from "../utils/settings/def";
+import type { TranslationStyleSettings } from "~/utils/settings/def";
 
 const COLOR_PRESETS = [
 	"rgba(255,101,159,0.25)", // Pink
@@ -15,9 +15,7 @@ const BACKGROUND_CYCLE: readonly (string | undefined)[] = [
 ];
 
 export const nextBackgroundColor = (current?: string): string | undefined => {
-	console.log("CURRENT:", current);
 	const currentIndex = BACKGROUND_CYCLE.indexOf(current);
-	console.log("current index:", currentIndex);
 	const nextIndex =
 		currentIndex === -1 ? 1 : (currentIndex + 1) % BACKGROUND_CYCLE.length;
 	return BACKGROUND_CYCLE[nextIndex];
@@ -29,7 +27,7 @@ export const createTranslationStyle = (
 	return createMemo(() => {
 		const cur = style();
 
-		const lines = [];
+		const lines: string[] = [];
 		if (cur.bold) {
 			lines.push("font-weight: 600 !important;");
 		}

@@ -1,4 +1,4 @@
-import { createEffect, onCleanup } from "solid-js";
+import { createEffect } from "solid-js";
 import { useSettings } from "~/hooks/settings";
 import type { DOMSection } from "~/utils/parser/types";
 import {
@@ -7,113 +7,81 @@ import {
 } from "~/utils/selection";
 import { getDomListener } from "../parser";
 
-interface Props {
-	onSelection?: (sections: DOMSection[]) => void;
+export interface TripleTouchProps {
+	onSelect?: (sections: DOMSection[]) => void;
 }
 
-const TRIPLE_CLICK_WINDOW = 600; // ms
-const TAP_DISTANCE_THRESHOLD = 30; // px
-
-export default (props: Props) => {
-	const { settings } = useSettings();
-
-	createEffect(() => {
-		if (!settings.basic.selectionTranslateEnabled) return;
-
-		let clickCount = 0;
-		let lastClickTime = 0;
-		let lastClickPos: SelectionPoint | undefined;
-		let resetTimer: NodeJS.Timeout | undefined;
-
-		const handleClick = async (e: MouseEvent | TouchEvent) => {
-			const now = Date.now();
-			const currentPos: SelectionPoint =
-				e instanceof MouseEvent
-					? { x: e.clientX, y: e.clientY }
-					: { x: e.touches[0]?.clientX || 0, y: e.touches[0]?.clientY || 0 };
-
-			// Check if this click is within the time window and distance threshold
-			const isWithinWindow = now - lastClickTime < TRIPLE_CLICK_WINDOW;
-			const isWithinDistance =
-				lastClickPos &&
-				Math.abs(currentPos.x - lastClickPos.x) < TAP_DISTANCE_THRESHOLD &&
-				Math.abs(currentPos.y - lastClickPos.y) < TAP_DISTANCE_THRESHOLD;
-
-			if (isWithinWindow && isWithinDistance) {
-				clickCount++;
-			} else {
-				clickCount = 1;
-			}
-
-			lastClickTime = now;
-			lastClickPos = currentPos;
-
-			// Clear any existing reset timer
-			if (resetTimer) {
-				clearTimeout(resetTimer);
-			}
-
-			// Set a timer to reset the click count
-			resetTimer = setTimeout(() => {
-				clickCount = 0;
-				lastClickPos = undefined;
-			}, TRIPLE_CLICK_WINDOW);
-
-			// If we've detected a triple click
-			if (clickCount === 3) {
-				clickCount = 0;
-				lastClickPos = undefined;
-				clearTimeout(resetTimer);
-
-				const sections = await elementsAtPoint(currentPos);
-				props.onSelection?.(sections);
-			}
-		};
-
-		const handleTouchStart = (e: TouchEvent) => {
-			if (e.touches.length === 1) {
-				handleClick(e);
-			}
-		};
-
-		document.addEventListener("touchstart", handleTouchStart, {
-			passive: true,
-		});
-
-		onCleanup(() => {
-			if (resetTimer) {
-				clearTimeout(resetTimer);
-			}
-			document.removeEventListener("touchstart", handleTouchStart);
-		});
+const findSectionsAtPoint = async (
+	point: SelectionPoint,
+): Promise<DOMSection[]> => {
+	const results: DOMSection[] = [];
+	const listener = await getDomListener(window.location.hostname, {
+		filterInteractive: false,
+		listenNew: false,
 	});
-
-	return null;
+	for await (const section of listener) {
+		const targetEl =
+			section[0] instanceof Element ? section[0] : section[0].parentElement;
+		if (targetEl && shouldIncludeElementAtPoint(targetEl, point)) {
+			results.push(section);
+		}
+	}
+	return results;
 };
 
-const elementsAtPoint = async (point: SelectionPoint) => {
-	const controller = new AbortController();
-	const selectionPoint = {
-		x: point.x + window.scrollX,
-		y: point.y + window.scrollY,
-	};
-	const listener = await getDomListener(window.location.hostname, {
-		roots: document.elementsFromPoint(point.x, point.y),
-		judgeFn: (element) => shouldIncludeElementAtPoint(element, selectionPoint),
-		listenNew: false,
-		filterInteractive: false,
-		signal: controller.signal,
-	});
+export default (props: TripleTouchProps) => {
+	const { settings } = useSettings();
 
-	const result: DOMSection[] = [];
-	(async () => {
-		for await (const section of listener) {
-			result.push(section);
-		}
-	})();
+	createEffect(
+		() => settings.interactions.selectionTranslateEnabled,
+		(enabled) => {
+			if (!enabled) return;
 
-	await new Promise((r) => setTimeout(r, 200));
-	controller.abort();
+			let tapCount = 0;
+			let lastPos: SelectionPoint | undefined;
+			let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
-	return result;
+			const onTouchEnd = (e: TouchEvent) => {
+				if (e.changedTouches.length !== 1) {
+					tapCount = 0;
+					return;
+				}
+				const touch = e.changedTouches[0];
+				if (!touch) return;
+				const cur: SelectionPoint = {
+					x: touch.clientX + window.scrollX,
+					y: touch.clientY + window.scrollY,
+				};
+
+				if (lastPos && Math.hypot(cur.x - lastPos.x, cur.y - lastPos.y) <= 40) {
+					tapCount += 1;
+				} else {
+					tapCount = 1;
+				}
+				lastPos = cur;
+
+				if (resetTimer) clearTimeout(resetTimer);
+				resetTimer = setTimeout(() => {
+					tapCount = 0;
+				}, 500);
+
+				if (tapCount >= 3) {
+					tapCount = 0;
+					void findSectionsAtPoint(cur).then((sections) => {
+						if (sections.length > 0) {
+							props.onSelect?.(sections);
+						}
+					});
+				}
+			};
+
+			document.addEventListener("touchend", onTouchEnd, { passive: true });
+			return () => {
+				if (resetTimer) clearTimeout(resetTimer);
+				document.removeEventListener("touchend", onTouchEnd);
+			};
+		},
+	);
+
+	return null;
 };

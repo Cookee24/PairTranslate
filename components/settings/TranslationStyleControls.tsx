@@ -1,9 +1,17 @@
-import { Bold, Highlighter, Italic, Underline } from "lucide-solid";
-import type { Component } from "solid-js";
-import { Button } from "~/components/Button";
+import { Bold, Highlighter, Italic, RotateCcw, Underline } from "@lucide/solid";
+import { Show } from "solid-js";
+import { Button, ButtonGroup } from "~/components/Button";
 import { nextBackgroundColor } from "~/hooks/translation-style";
 import { t } from "~/utils/i18n";
-import type { TranslationStyleSettings } from "~/utils/settings";
+import type { TranslationStyleSettings } from "~/utils/settings/def";
+
+export interface TranslationStyleControlsProps {
+	value?: TranslationStyleSettings;
+	onChange: (style: TranslationStyleSettings | undefined) => void;
+	allowUnset?: boolean;
+	disabled?: boolean;
+	class?: string;
+}
 
 const DEFAULT_STYLE: TranslationStyleSettings = {
 	bold: false,
@@ -11,100 +19,107 @@ const DEFAULT_STYLE: TranslationStyleSettings = {
 	underline: false,
 };
 
-export interface TranslationStyleControlsProps {
-	value?: TranslationStyleSettings;
-	onChange?: (style: TranslationStyleSettings | undefined) => void;
-	allowUnset?: boolean;
-	class?: string;
-}
+export const TranslationStyleControls = (
+	props: TranslationStyleControlsProps,
+) => {
+	const current = () => props.value ?? DEFAULT_STYLE;
 
-export const TranslationStyleControls: Component<
-	TranslationStyleControlsProps
-> = (props) => {
-	const resolvedStyle = () => props.value ?? DEFAULT_STYLE;
-
-	const applyStyle = (patch: Partial<TranslationStyleSettings>) => {
+	const updateField = <K extends keyof TranslationStyleSettings>(
+		key: K,
+		value: TranslationStyleSettings[K],
+	) => {
 		const next: TranslationStyleSettings = {
-			...resolvedStyle(),
-			...patch,
+			...current(),
+			[key]: value,
 		};
-
-		if (!next.background) {
-			delete next.background;
-		}
-
-		const shouldUnset =
-			props.allowUnset &&
-			!next.bold &&
-			!next.italic &&
-			!next.underline &&
-			!next.background;
-
-		if (shouldUnset) {
-			props.onChange?.(undefined);
-			return;
-		}
-
-		props.onChange?.(next);
+		props.onChange(next);
 	};
 
-	const toggleStyle = (key: keyof TranslationStyleSettings) => {
-		const current = resolvedStyle();
-		applyStyle({ [key]: !current[key] } as Partial<TranslationStyleSettings>);
+	const isCustomized = () => {
+		const v = props.value;
+		if (!v) return false;
+		return Boolean(v.bold || v.italic || v.underline || v.background);
 	};
-
-	const cycleBackground = () => {
-		const nextColor = nextBackgroundColor(resolvedStyle().background);
-		applyStyle({ background: nextColor });
-	};
-
-	const backgroundColor = () => resolvedStyle().background;
 
 	return (
-		<div class={`join w-fit ${props.class ?? ""}`}>
+		<div class={["pt-style-bar", props.class]}>
+			<ButtonGroup>
+				<Button
+					size="sm"
+					iconOnly
+					disabled={props.disabled}
+					variant={current().bold ? "primary" : "ghost"}
+					aria-pressed={current().bold ? "true" : "false"}
+					aria-label={t("settings.translation.styleBold")}
+					title={t("settings.translation.styleBold")}
+					onClick={() => updateField("bold", !current().bold)}
+				>
+					<Bold size={14} strokeWidth={1.75} aria-hidden="true" />
+				</Button>
+				<Button
+					size="sm"
+					iconOnly
+					disabled={props.disabled}
+					variant={current().italic ? "primary" : "ghost"}
+					aria-pressed={current().italic ? "true" : "false"}
+					aria-label={t("settings.translation.styleItalic")}
+					title={t("settings.translation.styleItalic")}
+					onClick={() => updateField("italic", !current().italic)}
+				>
+					<Italic size={14} strokeWidth={1.75} aria-hidden="true" />
+				</Button>
+				<Button
+					size="sm"
+					iconOnly
+					disabled={props.disabled}
+					variant={current().underline ? "primary" : "ghost"}
+					aria-pressed={current().underline ? "true" : "false"}
+					aria-label={t("settings.translation.styleUnderline")}
+					title={t("settings.translation.styleUnderline")}
+					onClick={() => updateField("underline", !current().underline)}
+				>
+					<Underline size={14} strokeWidth={1.75} aria-hidden="true" />
+				</Button>
+			</ButtonGroup>
+
 			<Button
-				type="button"
 				size="sm"
-				variant={resolvedStyle().bold ? "secondary" : "ghost"}
-				class="join-item"
-				onClick={() => toggleStyle("bold")}
-				title={t("settings.translation.styleBold")}
-			>
-				<Bold size={16} />
-			</Button>
-			<Button
-				type="button"
-				size="sm"
-				variant={resolvedStyle().italic ? "secondary" : "ghost"}
-				class="join-item"
-				onClick={() => toggleStyle("italic")}
-				title={t("settings.translation.styleItalic")}
-			>
-				<Italic size={16} />
-			</Button>
-			<Button
-				type="button"
-				size="sm"
-				variant={resolvedStyle().underline ? "secondary" : "ghost"}
-				class="join-item"
-				onClick={() => toggleStyle("underline")}
-				title={t("settings.translation.styleUnderline")}
-			>
-				<Underline size={16} />
-			</Button>
-			<Button
-				type="button"
-				size="sm"
-				variant={"ghost"}
-				class="join-item gap-2"
-				onClick={cycleBackground}
+				variant={current().background ? "secondary" : "outline"}
+				disabled={props.disabled}
+				aria-label={t("settings.translation.styleBackgroundDesc")}
 				title={t("settings.translation.styleBackgroundDesc")}
-				style={{
-					"background-color": backgroundColor() ?? "inherit",
-				}}
+				onClick={() =>
+					updateField("background", nextBackgroundColor(current().background))
+				}
 			>
-				<Highlighter size={16} />
+				<Highlighter size={14} strokeWidth={1.75} aria-hidden="true" />
+				<span
+					style={{
+						width: "14px",
+						height: "14px",
+						"border-radius": "3px",
+						border: "1px solid var(--pt-border-strong)",
+						"background-color": current().background || "transparent",
+					}}
+					aria-hidden="true"
+				/>
 			</Button>
+
+			<Show
+				when={props.allowUnset && props.value !== undefined && isCustomized()}
+			>
+				<Button
+					size="sm"
+					variant="ghost"
+					iconOnly
+					disabled={props.disabled}
+					aria-label={t("common.reset")}
+					title={t("common.reset")}
+					onClick={() => props.onChange(undefined)}
+				>
+					<RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+				</Button>
+			</Show>
 		</div>
 	);
 };

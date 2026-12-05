@@ -10,7 +10,7 @@ export type SettingsMigrationErrorState = {
 export function listenEnabled(callback: (enabled: boolean) => void) {
 	browser.storage.local.get([STORAGE_KEYS.settings], (res) => {
 		const settings = res[STORAGE_KEYS.settings] as s.SettingsSchema | undefined;
-		const enabled = settings?.basic?.enabled ?? false;
+		const enabled = settings?.general?.enabled ?? false;
 		callback(enabled);
 	});
 
@@ -25,7 +25,7 @@ export function listenEnabled(callback: (enabled: boolean) => void) {
 			| s.SettingsSchema
 			| undefined;
 		if (settings) {
-			callback(settings.basic?.enabled ?? false);
+			callback(settings.general?.enabled ?? false);
 		}
 	};
 

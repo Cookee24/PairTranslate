@@ -3,7 +3,7 @@ import type { z } from "zod";
 
 export function useForm<
 	T extends Record<string, string | number | boolean | undefined>,
->(schema: z.ZodType<T>, initialData: T, onSave: (data: T) => void) {
+>(schema: z.ZodType<T>, initialData: () => T, onSave: (data: T) => void) {
 	const [formData, setFormData] = createSignal<T>(initialData);
 	const [validationErrors, setValidationErrors] =
 		createSignal<z.ZodError | null>(null);
@@ -20,11 +20,12 @@ export function useForm<
 	};
 
 	const getFieldError = (fieldPath: string[]) => {
-		if (!validationErrors()) return null;
-		const issue = validationErrors()?.issues.find(
-			(issue) =>
-				issue.path.length === fieldPath.length &&
-				issue.path.every((segment, index) => segment === fieldPath[index]),
+		const errors = validationErrors();
+		if (!errors) return null;
+		const issue = errors.issues.find(
+			(item) =>
+				item.path.length === fieldPath.length &&
+				item.path.every((segment, index) => segment === fieldPath[index]),
 		);
 		return issue ? { message: issue.message } : null;
 	};

@@ -1,8 +1,8 @@
-import { Languages, Lightbulb } from "lucide-solid";
+import { Languages, Lightbulb } from "@lucide/solid";
 import { createEffect, createSignal, Show } from "solid-js";
 import { Button } from "~/components/Button";
-import { Menu } from "~/components/Menu";
-import { createAnimatedAppearance, onOuterClick } from "~/hooks/animation";
+import { Tooltip } from "~/components/Tooltip";
+import { clickOutside } from "~/hooks/interactions";
 import { useSettings } from "~/hooks/settings";
 import { t } from "~/utils/i18n";
 import { extractContextFromSelection } from "../context/select";
@@ -10,96 +10,102 @@ import type { Position, SelectEvent } from "../types";
 import FloatTranslation from "./FloatTranslation";
 import { usePopup } from "./Popup";
 
-interface Props {
+export interface TipProps {
 	event?: SelectEvent;
+	onDismiss?: () => void;
 }
 
-export default (props: Props) => {
-	const [ref, setRef] = createSignal<HTMLElement>();
-	let pos = { x: 0, y: 0 };
+export default (props: TipProps) => {
 	const { addPopup } = usePopup();
 	const { settings } = useSettings();
 
-	const [show, setShow] = createSignal(false);
-	const shouldRender = createAnimatedAppearance(ref, show);
-	onOuterClick(ref, () => setShow(false), show);
+	const [visible, setVisible] = createSignal(false);
+	const [pos, setPos] = createSignal<Position>({ x: 0, y: 0 });
+	let barEl: HTMLDivElement | undefined;
 
-	const setPosition = (eventPos: Position, ref: HTMLElement) => {
-		const { innerWidth, innerHeight } = window;
-		const { width, height } = ref.getBoundingClientRect();
-		// Clamp to viewport
-		pos = {
-			x: Math.max(0, Math.min(eventPos.x + 10, innerWidth - width - 10)),
-			y: Math.max(0, Math.min(eventPos.y + 10, innerHeight - height - 10)),
+	const clampPosition = (raw: Position): Position => {
+		const width = barEl?.getBoundingClientRect().width || 72;
+		const height = barEl?.getBoundingClientRect().height || 34;
+		return {
+			x: Math.max(8, Math.min(raw.x + 8, window.innerWidth - width - 8)),
+			y: Math.max(8, Math.min(raw.y + 8, window.innerHeight - height - 8)),
 		};
-		ref.style.position = "fixed";
-		ref.style.left = `${pos.x}px`;
-		ref.style.top = `${pos.y}px`;
 	};
 
-	const handleClick = async (action: "translate" | "explain") => {
-		if (!props.event) return;
-		setShow(false);
+	createEffect(
+		() => props.event,
+		(ev) => {
+			if (!ev) {
+				setVisible(false);
+				return;
+			}
+			setVisible(true);
+			requestAnimationFrame(() => {
+				setPos(clampPosition(ev.position));
+			});
+		},
+	);
 
-		const selection = props.event.selection;
-		const textContext = extractContextFromSelection(selection);
+	const dismiss = () => {
+		setVisible(false);
+		props.onDismiss?.();
+	};
+
+	const outsideRef = clickOutside(dismiss, visible);
+
+	const handleAction = (mode: "translate" | "explain") => {
+		const ev = props.event;
+		if (!ev) return;
+		const textContext = extractContextFromSelection(ev.selection);
+		const launchPos = pos();
+		dismiss();
 		if (!textContext?.text) return;
 
 		addPopup({
-			...pos,
-			pinned: settings.basic.autoPin,
-			content: () => (
-				<FloatTranslation mode={action} textContext={textContext} />
-			),
+			x: launchPos.x,
+			y: launchPos.y,
+			pinned: settings.interactions.autoPin,
+			content: () => <FloatTranslation mode={mode} textContext={textContext} />,
 		});
 	};
 
-	createEffect(() => {
-		if (props.event) {
-			setShow(true);
-		}
-	});
-
-	createEffect(() => {
-		if (props.event) {
-			const ref_ = ref();
-			if (!ref_) return;
-			setPosition(props.event.position, ref_);
-		}
-	});
-
 	return (
-		<Show when={shouldRender()}>
-			<Menu.Root
-				ref={setRef}
-				orientation="vertical"
-				size="sm"
-				rounded
-				class="lg:menu-horizontal bg-base-200 text-base-content gap-2 shadow-md shadow-base-200"
+		<Show when={visible()}>
+			<div
+				ref={[(el) => (barEl = el), outsideRef]}
+				class="pt-tip-bar"
+				style={{
+					left: `${pos().x}px`,
+					top: `${pos().y}px`,
+					"z-index": "2147483640",
+				}}
 			>
-				<Menu.Item>
+				<Tooltip tip={t("actions.translate")} position="bottom">
 					<Button
-						class="tooltip"
-						variant="ghost"
 						size="xs"
-						onClick={() => handleClick("translate")}
-						data-tip={t("actions.translate")}
+						variant="ghost"
+						iconOnly
+						circle
+						aria-label={t("actions.translate")}
+						onClick={() => handleAction("translate")}
 					>
-						<Languages size={16} />
+						<Languages size={14} strokeWidth={1.75} aria-hidden="true" />
 					</Button>
-				</Menu.Item>
-				<Menu.Item>
+				</Tooltip>
+
+				<Tooltip tip={t("actions.explain")} position="bottom">
 					<Button
-						class="tooltip"
-						variant="ghost"
 						size="xs"
-						onClick={() => handleClick("explain")}
-						data-tip={t("actions.explain")}
+						variant="ghost"
+						iconOnly
+						circle
+						aria-label={t("actions.explain")}
+						onClick={() => handleAction("explain")}
 					>
-						<Lightbulb size={16} />
+						<Lightbulb size={14} strokeWidth={1.75} aria-hidden="true" />
 					</Button>
-				</Menu.Item>
-			</Menu.Root>
+				</Tooltip>
+			</div>
 		</Show>
 	);
 };

@@ -30,7 +30,7 @@ export interface TranslateOptions {
 }
 
 export interface StyleService extends RpcService {
-	getContentStyles(): Promise<[documentCss: string, shadowCss: string]>;
+	getShadowCss(): Promise<string>;
 }
 
 export interface MatchService extends RpcService {

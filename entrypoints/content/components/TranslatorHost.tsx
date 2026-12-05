@@ -12,33 +12,44 @@ import SelectionInTextTranslator from "./SelectionInTextTranslator";
 export default () => {
 	const { settings } = useSettings();
 	const websiteRule = useWebsiteRule();
+
 	const [inTextTranslateEnabled, setInTextTranslateEnabled] =
 		createSignal(false);
-	const [inputTranslateElement, setInputTranslateElement] = createSignal<
-		HTMLElement | undefined
-	>(undefined, { equals: false });
+	const [inputTranslateElement, setInputTranslateElement] =
+		createSignal<HTMLElement>();
+	const [domainTimerRemaining] = createDomainEnabledTimer();
 
-	const [remaining] = createDomainEnabledTimer();
-	createEffect(() => {
-		if ((remaining() || 0) > 0) setInTextTranslateEnabled(true);
-	});
-
-	createEffect(() => {
-		setInTextTranslateEnabled((prev) => websiteRule.enableTranslation ?? prev);
-	});
-
-	// Handle keyboard shortcut
-	createKeyboardShortcut(
-		() => settings.basic.keyboardShortcut,
-		(event, inInput) => {
-			if (inInput && settings.basic.inputTranslateEnabled) {
-				setInputTranslateElement(event.target as HTMLElement);
-			} else {
-				setInTextTranslateEnabled((prev) => !prev);
+	createEffect(
+		() => websiteRule.enableTranslation,
+		(enabledByRule) => {
+			if (enabledByRule !== undefined) {
+				setInTextTranslateEnabled(enabledByRule);
 			}
 		},
+	);
+
+	createEffect(
+		() => domainTimerRemaining() !== undefined,
+		(timerActive) => {
+			if (timerActive) {
+				setInTextTranslateEnabled(true);
+			}
+		},
+	);
+
+	createKeyboardShortcut(
+		() => settings.interactions.keyboardShortcut,
+		(event, inInput) => {
+			if (inInput) {
+				if (settings.interactions.inputTranslateEnabled) {
+					setInputTranslateElement(event.target as HTMLElement);
+				}
+				return;
+			}
+			setInTextTranslateEnabled((prev) => !prev);
+		},
 		{
-			enabled: () => settings.basic.keyboardShortcutEnabled,
+			enabled: () => settings.interactions.keyboardShortcutEnabled,
 			allowInInput: true,
 		},
 	);
@@ -47,30 +58,32 @@ export default () => {
 		<>
 			<Show
 				when={
-					websiteRule.floatingBallEnabled ?? settings.basic.floatingBallEnabled
+					websiteRule.floatingBallEnabled ??
+					settings.interactions.floatingBallEnabled
 				}
-				keyed
 			>
 				<FloatingBall
 					translateEnabled={inTextTranslateEnabled()}
-					onSwitch={() => setInTextTranslateEnabled((v) => !v)}
+					onSwitch={() => setInTextTranslateEnabled((prev) => !prev)}
 				/>
 			</Show>
 
-			<FourFingerTap onToggle={() => setInTextTranslateEnabled((v) => !v)} />
+			<FourFingerTap
+				onToggle={() => setInTextTranslateEnabled((prev) => !prev)}
+			/>
 
-			<Show when={inTextTranslateEnabled()} keyed>
+			<Show when={inTextTranslateEnabled()}>
 				<InTextTranslator />
 			</Show>
 
-			<Show when={settings.basic.inputTranslateEnabled} keyed>
+			<Show when={settings.interactions.inputTranslateEnabled}>
 				<InputTranslator
 					element={inputTranslateElement()}
 					onClose={() => setInputTranslateElement(undefined)}
 				/>
 			</Show>
 
-			<Show when={settings.basic.selectionTranslateEnabled} keyed>
+			<Show when={settings.interactions.selectionTranslateEnabled}>
 				<SelectionInTextTranslator />
 			</Show>
 		</>

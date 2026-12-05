@@ -5,7 +5,7 @@ import App from "./App";
 
 untilAlive()
 	.then(() => waitRpc())
-	.then(() => import("solid-js/web"))
+	.then(() => import("@solidjs/web"))
 	.then(({ render }) => {
 		render(App, document.body);
 	});

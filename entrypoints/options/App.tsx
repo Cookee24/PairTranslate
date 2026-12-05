@@ -1,123 +1,96 @@
-import { HashRouter, Navigate, Route } from "@solidjs/router";
-import {
-	Activity,
-	BrainCircuit,
-	Cog,
-	FileText,
-	Globe,
-	Info,
-	Languages,
-	Menu as MenuIcon,
-} from "lucide-solid";
-import { createEffect, type JSX } from "solid-js";
+import { Menu } from "@lucide/solid";
+import { createEffect, createSignal, Match, Switch } from "solid-js";
+import { Button } from "~/components/Button";
 import { SettingsRecoveryBanner } from "~/components/SettingsRecoveryBanner";
-import { SettingsProvider, useSettings } from "~/hooks/settings";
+import { Spinner } from "~/components/Spinner";
+import { createHashRoute, type OptionsRoute } from "~/hooks/hash-route";
+import { SettingsProvider } from "~/hooks/settings";
+import { createTheme } from "~/hooks/theme";
 import { t } from "~/utils/i18n";
-import { getThemeClass } from "~/utils/theme";
 import Nav from "./components/Nav";
-import About from "./pages/About";
-import Advanced from "./pages/Advanced";
-import Basic from "./pages/Basic";
-import FlowControl from "./pages/FlowControl";
-import LLM from "./pages/LLM";
-import Traditional from "./pages/Traditional";
+import General from "./pages/General";
+import Interactions from "./pages/Interactions";
+import Services from "./pages/Services";
+import System from "./pages/System";
 import Translation from "./pages/Translation";
 import WebsiteRules from "./pages/WebsiteRules";
 
-const OptionsRoot = (props: { children?: JSX.Element }) => {
-	const { settings } = useSettings();
+const OptionsShell = () => {
+	const theme = createTheme();
+	const { route, navigate } = createHashRoute();
+	const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
 
-	createEffect(() => {
-		const body = document.body;
-		const theme = getThemeClass(settings.basic.theme);
-		body.removeAttribute("data-theme");
-		if (theme) {
-			body.setAttribute("data-theme", theme);
-		}
+	createEffect(theme, (next) => {
+		document.documentElement.setAttribute("data-theme", next);
 	});
 
-	return (
-		<div class="min-h-screen bg-base-200 text-base-content">
-			{props.children}
-		</div>
-	);
-};
-
-const SettingsPage = () => {
-	const drawerId = "settings-nav-drawer";
+	const handleNavigate = (nextRoute: OptionsRoute) => {
+		navigate(nextRoute);
+		setMobileNavOpen(false);
+	};
 
 	return (
-		<div class="drawer lg:drawer-open min-h-screen bg-base-200 text-base-content">
-			<input id={drawerId} type="checkbox" class="drawer-toggle" />
-			<div class="drawer-content flex flex-col gap-6 p-4 lg:p-10">
-				<div class="flex items-center justify-between lg:hidden">
-					<label
-						for={drawerId}
-						class="btn btn-square btn-ghost"
-						aria-label="Open navigation"
+		<div class="pt-options-shell" data-theme={theme()}>
+			<Nav
+				activeRoute={route()}
+				onNavigate={handleNavigate}
+				mobileOpen={mobileNavOpen()}
+				onCloseMobile={() => setMobileNavOpen(false)}
+			/>
+
+			<div class="pt-options-main">
+				<header class="pt-options-topbar">
+					<Button
+						size="sm"
+						variant="ghost"
+						iconOnly
+						aria-label={t("options.nav.openMenu")}
+						aria-expanded={mobileNavOpen() ? "true" : "false"}
+						onClick={() => setMobileNavOpen(true)}
 					>
-						<MenuIcon size={18} />
-					</label>
-					<Nav.Status class="bg-base-100/90 border border-base-200 shadow-sm" />
-				</div>
-				<div class="w-full max-w-5xl mx-auto flex flex-col gap-6 pb-16">
+						<Menu size={18} strokeWidth={1.75} aria-hidden="true" />
+					</Button>
+					<span class="pt-sidebar__title">{t("meta.name")}</span>
+					<span />
+				</header>
+
+				<main class="pt-options-content">
 					<SettingsRecoveryBanner />
-					<Basic navId="basic" />
-					<Translation navId="translate" />
-					<LLM navId="llm" />
-					<Traditional navId="traditional" />
-					<FlowControl navId="flowControl" />
-					<WebsiteRules navId="websiteRules" />
-					<Advanced navId="advanced" />
-					<About navId="about" />
-				</div>
+
+					<Switch fallback={<General navId="general" />}>
+						<Match when={route() === "general"}>
+							<General navId="general" />
+						</Match>
+						<Match when={route() === "translation"}>
+							<Translation navId="translation" />
+						</Match>
+						<Match when={route() === "interactions"}>
+							<Interactions navId="interactions" />
+						</Match>
+						<Match when={route() === "services"}>
+							<Services navId="services" />
+						</Match>
+						<Match when={route() === "website-rules"}>
+							<WebsiteRules navId="website-rules" />
+						</Match>
+						<Match when={route() === "system"}>
+							<System navId="system" />
+						</Match>
+					</Switch>
+				</main>
 			</div>
-			<Nav.Root drawerId={drawerId}>
-				<Nav.Item navId="basic">
-					<Info size={16} />
-					{t("nav.basic")}
-				</Nav.Item>
-				<Nav.Item navId="translate">
-					<Languages size={16} />
-					{t("nav.translation")}
-				</Nav.Item>
-				<Nav.Item navId="llm">
-					<BrainCircuit size={16} />
-					{t("nav.llmServices")}
-				</Nav.Item>
-				<Nav.Item navId="traditional">
-					<Globe size={16} />
-					{t("nav.traditionalServices")}
-				</Nav.Item>
-				<Nav.Item navId="flowControl">
-					<Activity size={16} />
-					{t("nav.flowControl")}
-				</Nav.Item>
-				<Nav.Item navId="websiteRules">
-					<FileText size={16} />
-					{t("nav.websiteRules")}
-				</Nav.Item>
-				<Nav.Item navId="advanced">
-					<Cog size={16} />
-					{t("nav.advanced")}
-				</Nav.Item>
-				<Nav.Item navId="about">
-					<Info size={16} />
-					{t("nav.about")}
-				</Nav.Item>
-			</Nav.Root>
 		</div>
 	);
 };
 
-export default () => {
-	return (
-		<SettingsProvider>
-			<HashRouter root={OptionsRoot}>
-				<Route path="" component={() => <Navigate href="/settings" />} />
-				<Route path="/settings" component={SettingsPage} />
-				<Route path="*" component={() => <Navigate href="/settings" />} />
-			</HashRouter>
-		</SettingsProvider>
-	);
-};
+export default () => (
+	<SettingsProvider
+		fallback={
+			<div class="pt-fullscreen-loading">
+				<Spinner size="lg" variant="accent" />
+			</div>
+		}
+	>
+		<OptionsShell />
+	</SettingsProvider>
+);

@@ -1,77 +1,50 @@
-import { trackDeep } from "@solid-primitives/deep";
+import type { JSX } from "@solidjs/web";
 import {
 	createContext,
-	createEffect,
-	createSignal,
-	type JSX,
-	on,
-	Show,
+	createMemo,
+	createProjection,
+	deep,
+	type Store,
 	useContext,
 } from "solid-js";
-import { createStore, reconcile, type Store } from "solid-js/store";
 import { useSettings } from "~/hooks/settings";
-import type { WebsiteRuleSettings } from "~/utils/settings";
+import { matchWebsiteRule } from "~/utils/domain-matcher";
+import type { WebsiteRuleSettings } from "~/utils/settings/def";
 
-type WebsiteRuleContextType = Store<WebsiteRuleSettings> | undefined;
-const WebsiteRuleContext = createContext<WebsiteRuleContextType>();
+const EMPTY_RULE: WebsiteRuleSettings = {
+	urlPatterns: [],
+};
 
-export function WebsiteRuleProvider(props: { children: JSX.Element }) {
+const WebsiteRuleContext = createContext<Store<WebsiteRuleSettings>>();
+
+export function WebsiteRuleProvider(props: {
+	children: JSX.Element;
+	domain?: () => string;
+}) {
 	const { settings } = useSettings();
+	const getDomain = props.domain ?? (() => window.location.hostname);
 
-	const [websiteRule, setWebsiteRule] = createStore<WebsiteRuleSettings>({
-		urlPatterns: [],
-	});
-	const [idx, setIdx] = createSignal<number | null>(null, { equals: false });
-	const [initialized, setInitialized] = createSignal(false);
-	const domain = window.location.hostname;
-
-	const fetchOnce = () => window.rpc.matchWebsiteRule(domain).then(setIdx);
-
-	createEffect(
-		on(
-			idx,
-			(idx_) => {
-				createEffect(
-					on(
-						[
-							() => settings.websiteRules.length,
-							() => {
-								if (idx_ === null) return false;
-								const rule = settings.websiteRules[idx_];
-								return rule ? trackDeep(rule) : false;
-							},
-						],
-						async () => {
-							// Hacky way to ensure background has updated its cache
-							await new Promise((r) => setTimeout(r, 200));
-							fetchOnce();
-						},
-						{ defer: true },
-					),
-				);
-				const matchedRule =
-					idx_ === null ? undefined : settings.websiteRules[idx_];
-				matchedRule
-					? setWebsiteRule(reconcile(matchedRule))
-					: setWebsiteRule(reconcile({ urlPatterns: [] }));
-			},
-			{ defer: true },
-		),
+	const matchedIndex = createMemo(() =>
+		matchWebsiteRule(settings.websiteRules, getDomain()),
 	);
 
-	fetchOnce().then(() => setInitialized(true));
+	const websiteRule = createProjection<WebsiteRuleSettings>(
+		() => {
+			const idx = matchedIndex();
+			const source = idx === null ? undefined : settings.websiteRules[idx];
+			return source ? deep(source) : EMPTY_RULE;
+		},
+		EMPTY_RULE,
+		{ key: null },
+	);
 
 	return (
-		<WebsiteRuleContext.Provider value={websiteRule}>
-			<Show when={initialized()}>{props.children}</Show>
-		</WebsiteRuleContext.Provider>
+		<WebsiteRuleContext value={websiteRule}>
+			{props.children}
+		</WebsiteRuleContext>
 	);
 }
 
-export function useWebsiteRule() {
-	const context = useContext(WebsiteRuleContext);
-	if (!context) {
-		throw new Error("useWebsiteRule must be used within a WebsiteRuleProvider");
-	}
-	return context;
+export function useWebsiteRule(): Store<WebsiteRuleSettings> {
+	return useContext(WebsiteRuleContext);
 }

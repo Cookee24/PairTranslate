@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "../fixtures/extension";
 import {
+	activeDialog,
 	floatingBallButton,
+	navigateOptionsSection,
 	translationTexts,
 	waitForContentReady,
 	waitForOverlayRemoved,
@@ -19,13 +21,20 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		const optionsPage = await openOptionsPage();
 
 		// Add OpenAI-compatible LLM service via UI and fetch models
-		const llmSection = optionsPage.locator('[data-nav="llm"]');
-		await llmSection
+		const servicesSection = await navigateOptionsSection(
+			optionsPage,
+			"services",
+		);
+		const llmGroup = servicesSection.locator('[data-service-group="llm"]');
+		const tradGroup = servicesSection.locator(
+			'[data-service-group="traditional"]',
+		);
+		await llmGroup
 			.getByRole("button", { name: t("settings.llmServices.addService") })
 			.first()
 			.click();
 
-		const dialog = optionsPage.locator("dialog.modal-open");
+		const dialog = activeDialog(optionsPage);
 		await expect(dialog).toBeVisible();
 		const llmNameInput = dialog.getByPlaceholder(
 			t("settings.llmModal.serviceNamePlaceholder"),
@@ -53,12 +62,11 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		await modelSelect.selectOption("mock-gpt-4o");
 
 		await dialog.getByRole("button", { name: t("common.save") }).click();
-		await expect(llmSection).toContainText("Mock OpenAI");
-		await expect(llmSection).toContainText("mock-gpt-4o");
+		await expect(llmGroup).toContainText("Mock OpenAI");
+		await expect(llmGroup).toContainText("mock-gpt-4o");
 
 		// Add Traditional Google service and edit it
-		const tradSection = optionsPage.locator('[data-nav="traditional"]');
-		await tradSection
+		await tradGroup
 			.getByRole("button", {
 				name: t("settings.traditionalServices.addService"),
 			})
@@ -84,10 +92,14 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		await tradApiKeyInput.blur();
 		await dialog.getByRole("button", { name: t("common.save") }).click();
 
-		await expect(tradSection).toContainText("Mock Google");
+		await expect(tradGroup).toContainText("Mock Google");
 
-		const tradCard = tradSection.locator(".card", { hasText: "Mock Google" });
-		await tradCard.locator(`[data-tip="${t("common.edit")}"]`).click();
+		const tradCard = tradGroup.locator('[data-testid="service-card"]', {
+			hasText: "Mock Google",
+		});
+		await tradCard
+			.getByRole("button", { name: new RegExp(t("common.edit")) })
+			.click();
 		await expect(dialog).toBeVisible();
 		const tradNameInput = dialog.getByPlaceholder(
 			t("settings.traditionalModal.serviceNamePlaceholder"),
@@ -97,19 +109,25 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		await dialog.getByRole("button", { name: t("common.save") }).click();
 
 		await optionsPage.reload();
-		await expect(optionsPage.locator('[data-nav="llm"]')).toContainText(
-			"Mock OpenAI",
+		const reloadedServices = await navigateOptionsSection(
+			optionsPage,
+			"services",
 		);
-		await expect(optionsPage.locator('[data-nav="traditional"]')).toContainText(
-			"Mock Google Edited",
-		);
+		await expect(reloadedServices).toContainText("Mock OpenAI");
+		await expect(reloadedServices).toContainText("Mock Google Edited");
 
 		// Assign Mock OpenAI to In-text Translation Model
-		const translateSection = optionsPage.locator('[data-nav="translate"]');
-		const inTextSelect = translateSection.locator(
-			`.form-control:has-text("${t("settings.translation.inTextTranslateModel")}") select`,
+		const translateSection = await navigateOptionsSection(
+			optionsPage,
+			"translation",
 		);
-		await inTextSelect.selectOption({ label: "Mock OpenAI" });
+		const inTextSelect = translateSection.getByLabel(
+			t("settings.translation.inTextTranslateModel"),
+		);
+		const mockOpenAiValue = await inTextSelect
+			.locator("option", { hasText: "Mock OpenAI" })
+			.getAttribute("value");
+		await inTextSelect.selectOption(mockOpenAiValue ?? "");
 
 		// Verify webpage translation uses the newly configured LLM endpoint
 		const page = await context.newPage();
@@ -132,13 +150,16 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		t,
 	}) => {
 		const optionsPage = await openOptionsPage();
-		const rulesSection = optionsPage.locator('[data-nav="websiteRules"]');
+		const rulesSection = await navigateOptionsSection(
+			optionsPage,
+			"website-rules",
+		);
 
 		await rulesSection
 			.getByRole("button", { name: t("options.websiteRules.addRule") })
 			.first()
 			.click();
-		const dialog = optionsPage.locator("dialog.modal-open");
+		const dialog = activeDialog(optionsPage);
 		await expect(dialog).toBeVisible();
 
 		await dialog
@@ -149,18 +170,16 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 			.click();
 
 		await dialog
-			.locator(
-				`.form-control:has-text("${t("websiteRule.enableTranslation")}")`,
-			)
+			.locator(`.pt-field:has-text("${t("websiteRule.enableTranslation")}")`)
 			.getByRole("button", { name: t("common.yes") })
 			.click();
 		await dialog
-			.locator(`.form-control:has-text("${t("websiteRule.translationMode")}")`)
+			.locator(`.pt-field:has-text("${t("websiteRule.translationMode")}")`)
 			.getByRole("button", { name: t("websiteRule.modeReplace") })
 			.click();
 		await dialog
 			.locator(
-				`.form-control:has-text("${t("settings.basic.floatingBallEnabled")}")`,
+				`.pt-field:has-text("${t("settings.basic.floatingBallEnabled")}")`,
 			)
 			.getByRole("button", { name: t("common.no") })
 			.click();
@@ -194,29 +213,33 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		t,
 	}) => {
 		const optionsPage = await openOptionsPage();
-		const flowSection = optionsPage.locator('[data-nav="flowControl"]');
-		const concurrencySelector = `.form-control:has-text("${t("settings.flowControl.requestConcurrency")}") input`;
-		const concurrencyInput = flowSection.locator(concurrencySelector);
+		const flowSection = (
+			await navigateOptionsSection(optionsPage, "services")
+		).locator('[data-service-group="flow-control"]');
+		const concurrencyInput = flowSection.getByLabel(
+			t("settings.flowControl.requestConcurrency"),
+		);
 
 		await concurrencyInput.fill("6");
 		await concurrencyInput.blur();
 		await optionsPage.reload();
+		const reloadedFlow = (
+			await navigateOptionsSection(optionsPage, "services")
+		).locator('[data-service-group="flow-control"]');
 		await expect(
-			optionsPage
-				.locator('[data-nav="flowControl"]')
-				.locator(concurrencySelector),
+			reloadedFlow.getByLabel(t("settings.flowControl.requestConcurrency")),
 		).toHaveValue("6");
 
-		const advSection = optionsPage.locator('[data-nav="advanced"]');
-		await advSection
+		const systemSection = await navigateOptionsSection(optionsPage, "system");
+		await systemSection
 			.getByRole("button", { name: t("settings.advanced.cleanCache") })
 			.click();
-		await expect(advSection).toContainText(
+		await expect(systemSection).toContainText(
 			t("settings.advanced.clearCacheSuccess"),
 		);
 
 		const downloadPromise = optionsPage.waitForEvent("download");
-		await advSection
+		await systemSection
 			.getByRole("button", { name: t("settings.advanced.exportSettings") })
 			.click();
 		const download = await downloadPromise;
@@ -230,18 +253,29 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		expect(exportedJson.queue.requestConcurrency).toBe(6);
 
 		// Mutate concurrency to 2, then import backup to restore 6
-		const reloadedConcurrency = optionsPage
-			.locator('[data-nav="flowControl"]')
-			.locator(concurrencySelector);
+		const flowForEdit = (
+			await navigateOptionsSection(optionsPage, "services")
+		).locator('[data-service-group="flow-control"]');
+		const reloadedConcurrency = flowForEdit.getByLabel(
+			t("settings.flowControl.requestConcurrency"),
+		);
 		await reloadedConcurrency.fill("2");
 		await reloadedConcurrency.blur();
 		await expect(reloadedConcurrency).toHaveValue("2");
 
-		await advSection.locator('input[type="file"]').setInputFiles(exportPath);
-		await expect(advSection).toContainText(
+		const systemForImport = await navigateOptionsSection(optionsPage, "system");
+		await systemForImport
+			.locator('input[type="file"]')
+			.setInputFiles(exportPath);
+		await expect(systemForImport).toContainText(
 			t("settings.advanced.importSuccess"),
 		);
-		await expect(reloadedConcurrency).toHaveValue("6");
+		const flowAfterImport = (
+			await navigateOptionsSection(optionsPage, "services")
+		).locator('[data-service-group="flow-control"]');
+		await expect(
+			flowAfterImport.getByLabel(t("settings.flowControl.requestConcurrency")),
+		).toHaveValue("6");
 	});
 
 	test("popup controls global toggle, mode switch, and domain timer", async ({
@@ -259,7 +293,9 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		await expect(popupPage.locator("body")).toContainText("localhost");
 
 		// Setting domain timer enables translation on the active domain tab
-		await popupPage.locator("#domain-timer-select").selectOption("300");
+		await popupPage
+			.getByLabel(t("popup.domainTimer.keepUntil"))
+			.selectOption("300");
 		await expect(
 			articlePage.locator("#p1 [data-pt-translation-text]"),
 		).toBeVisible();
@@ -273,16 +309,21 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		);
 
 		// Clear timer
-		await popupPage.locator("button.btn-error").click();
-		await expect(popupPage.locator("button.btn-error")).toBeDisabled();
+		const clearTimerBtn = popupPage.getByRole("button", {
+			name: t("popup.domainTimer.clear"),
+		});
+		await clearTimerBtn.click();
+		await expect(clearTimerBtn).toBeDisabled();
 
 		// Global power toggle unmounts and remounts overlay on open page
-		const powerBtn = popupPage.locator(`[data-tip="${t("common.enabled")}"]`);
+		const powerBtn = popupPage.getByRole("button", {
+			name: t("common.enabled"),
+		});
 		await powerBtn.click();
 		await waitForOverlayRemoved(articlePage);
 		await expect(translationTexts(articlePage)).toHaveCount(0);
 
-		await popupPage.locator(`[data-tip="${t("common.disabled")}"]`).click();
+		await popupPage.getByRole("button", { name: t("common.disabled") }).click();
 		await waitForContentReady(articlePage);
 	});
 
@@ -320,7 +361,9 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 
 		// Toggle Markdown rendering
 		await translatorPage
-			.locator(`[data-tip="${t("translatorWindow.controls.toggleMarkdown")}"]`)
+			.getByRole("button", {
+				name: t("translatorWindow.controls.toggleMarkdown"),
+			})
 			.click();
 		await expect(translatorPage.locator("strong")).toHaveText("standalone");
 
@@ -329,6 +372,9 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 			t("translatorWindow.history.title"),
 		);
 		await translatorPage.reload();
+		await translatorPage
+			.getByRole("button", { name: t("translatorWindow.history.toggle") })
+			.click();
 		await expect(translatorPage.locator("body")).toContainText(
 			"Testing **standalone** translator window.",
 		);

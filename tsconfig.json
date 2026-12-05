@@ -2,9 +2,7 @@
 	"extends": "./.wxt/tsconfig.json",
 	"compilerOptions": {
 		"jsx": "preserve",
-		"jsxImportSource": "solid-js",
-		"experimentalDecorators": true,
-		"emitDecoratorMetadata": true,
+		"jsxImportSource": "@solidjs/web",
 		"types": ["bun-types"]
 	}
 }

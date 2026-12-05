@@ -5,19 +5,21 @@ description = "ウェブページのサイドバイサイド翻訳用ブラウ�
 # Navigation
 
 [nav]
-basic = "基本設定"
-translation = "翻訳サービス"
-flowControl = "フロー制御"
-llmServices = "LLMサービス"
-traditionalServices = "従来の翻訳"
+general = "一般・外観"
+translation = "翻訳・モデル"
+interactions = "操作・ショートカット"
+services = "翻訳サービス"
 websiteRules = "ウェブサイトルール"
-advanced = "詳細設定"
-about = "について"
+system = "データ・情報"
 website = "ウェブサイト"
 
 [popup.navigation]
 openOptions = "その他の設定"
 openTranslatorWindow = "翻訳ポップアップを開く"
+
+[popup.tabs]
+global = "全般"
+website = "このサイト"
 
 [translatorWindow]
 [translatorWindow.title]
@@ -36,6 +38,7 @@ result = "翻訳結果がここに表示されます"
 title = "翻訳履歴"
 clear = "履歴をクリア"
 empty = "保存された翻訳はありません"
+toggle = "履歴を表示/非表示"
 
 [translatorWindow.errors]
 emptyInput = "最初に翻訳するテキストを入力してください"
@@ -50,6 +53,16 @@ toggleMarkdown = "Markdown 表示を切り替え"
 
 [translatorWindow.messages]
 copyFailed = "コピーに失敗しました"
+copied = "コピーしました"
+
+[translatorWindow.status]
+ready = "準備完了"
+streaming = "生成中"
+
+[translatorWindow.labels]
+charCount = "$1 文字"
+source = "原文"
+translation = "翻訳"
 
 # Common UI Elements
 
@@ -61,6 +74,7 @@ edit = "編集"
 delete = "削除"
 close = "閉じる"
 loading = "読み込み中..."
+saving = "保存中..."
 processing = "処理中..."
 enabled = "有効"
 disabled = "無効"
@@ -89,6 +103,8 @@ featureInDevelopment = "機能開発中"
 globalDefault = "グローバルデフォルト"
 yes = "はい"
 no = "いいえ"
+openMenu = "メニューを開く"
+closeMenu = "メニューを閉じる"
 resetSection = "セクションをリセット"
 
 [popup.domainTimer]
@@ -101,6 +117,7 @@ untilClose = "ブラウザを閉じるまで"
 closeBrowser = "ブラウザを閉じる"
 afterMinutes = "$1 分後"
 afterHours = "$1 時間後"
+clear = "タイマーをクリア"
 
 [migrationError]
 title = "設定をリセットする必要があります"
@@ -115,8 +132,38 @@ resetFailed = "設定のリセットに失敗しました。もう一度お試�
 title = "設定"
 sectionResetConfirm = "このセクションを既定値にリセットしますか？"
 
+[settings.general]
+title = "一般・外観"
+description = "拡張機能の有効化、テーマ、進捗表示、訳文の見た目を設定します。"
+statusCardTitle = "拡張機能のステータス"
+statusCardDesc = "Webページ全体で PairTranslate を有効または無効にします。"
+appearanceCardTitle = "外観とフィードバック"
+appearanceCardDesc = "インターフェーステーマとページ内翻訳の進捗表示をカスタマイズします。"
+
+[settings.interactions]
+title = "操作・ショートカット"
+description = "フローティングボール、選択メニュー、ページ内トリガー、入力欄翻訳、ショートカットを設定します。"
+floatingBallCardTitle = "フローティングボール"
+floatingBallCardDesc = "Webページの端に固定されるクイック切替ボタン。"
+selectionCardTitle = "選択とポップアップ"
+selectionCardDesc = "テキスト選択時や修飾キー操作時の翻訳動作を制御します。"
+triggersCardTitle = "ページ内と入力欄"
+triggersCardDesc = "入力欄翻訳機能を管理します。"
+shortcutsCardTitle = "キーボードショートカット"
+shortcutsCardDesc = "ページおよび入力欄翻訳のショートカットキーを設定します。"
+
+[settings.servicesPage]
+title = "翻訳サービス・フロー制御"
+description = "LLMプロバイダー、従来の翻訳API、およびグローバルなレート制限・キャッシュを設定します。"
+
+[settings.system]
+title = "データ・この拡張機能について"
+description = "翻訳キャッシュ、設定のバックアップ・リセット、および拡張機能情報を管理します。"
+cacheHint = "翻訳キャッシュはブラウザ内にローカル保存されます。"
+
 [settings.basic]
 title = "基本設定"
+description = "拡張機能の有効化、テーマ、フローティングボール、ショートカット、操作設定を管理します。"
 enableExtension = "拡張機能を有効化"
 enableExtensionDesc = "翻訳拡張機能を有効または無効にします"
 theme = "テーマ"
@@ -159,6 +206,7 @@ openTranslatorPopup = "翻訳ポップアップを開く"
 
 [settings.advanced]
 title = "詳細設定"
+description = "翻訳キャッシュ、設定のインポート・エクスポート、リセットを管理します。"
 cleanCache = "キャッシュをクリア"
 cleanCacheDesc = "すべての翻訳キャッシュデータをクリアします。キャッシュが再構築されるため、一時的に翻訳が遅くなる可能性があります。"
 clearingCache = "クリア中..."
@@ -187,6 +235,7 @@ backupRestoreDesc = "設定のエクスポート、インポート、リセッ�
 
 [settings.translation]
 title = "翻訳設定"
+description = "既定の言語、表示モード、翻訳モデルを選択します。"
 concurrentRequests = "同時リクエスト数"
 concurrentRequestsDesc = "同時実行する翻訳リクエストの数"
 cacheSize = "キャッシュサイズ"
@@ -195,6 +244,14 @@ maxBatchSize = "最大バッチサイズ"
 maxBatchSizeDesc = "単一バッチで翻訳するテキストの最大数"
 sourceLanguage = "ソース言語"
 targetLanguage = "ターゲット言語"
+inputTargetLanguage = "入力欄翻訳のターゲット言語"
+inputTargetLanguageDesc = "入力欄のテキストを翻訳する際のデフォルト言語です。"
+languagesCardTitle = "デフォルト言語"
+languagesCardDesc = "Webページおよび入力欄翻訳のソース言語とターゲット言語を設定します。"
+behaviorCardTitle = "表示モードと範囲"
+behaviorCardDesc = "訳文の表示形式と翻訳対象のページ範囲を選択します。"
+modelsCardTitle = "モデル割り当て"
+modelsCardDesc = "各用途で使用する翻訳または解説サービスを指定します。"
 autoDetect = "自動検出"
 noModel = "モデルなし"
 translationMode = "翻訳モード"
@@ -222,8 +279,6 @@ filterInteractive = "インタラクティブ要素をフィルター"
 filterInteractiveDesc = "ボタン、ヘッダー、ナビゲーション、フッターなどのインタラクティブ要素をスキップして、不要な翻訳を避けます"
 translateFullPage = "翻訳範囲"
 translateFullPageDesc = "チェックするとページ全体のコンテンツを翻訳します。チェックしないと、表示されているコンテンツのみを翻訳します"
-inTextTranslateIcon = "本文内の翻訳アイコンを表示"
-inTextTranslateIconDesc = "翻訳された各段落の前に翻訳アイコンを表示"
 selectionTranslateEnabled = "$1 + マウスクリック/ドラッグで翻訳"
 selectionTranslateHintSuffix = "+ マウスクリック/ドラッグで翻訳"
 [settings.flowControl]
@@ -248,6 +303,7 @@ reset = "設定をリセット"
 
 [settings.llmServices]
 title = "LLMサービス"
+description = "OpenAI、Anthropic、Gemini などの互換 LLM エンドポイントを設定します。"
 addService = "サービスを追加"
 editService = "サービスを編集"
 deleteService = "サービスを削除"
@@ -296,6 +352,7 @@ gemini = "Google Gemini"
 
 [settings.traditionalServices]
 title = "従来の翻訳サービス"
+description = "従来の機械翻訳 API とブラウザ内蔵翻訳を設定します。"
 addService = "サービスを追加"
 editService = "サービスを編集"
 deleteService = "サービスを削除"
@@ -368,6 +425,13 @@ deepl = "DeepL"
 deeplx = "DeepLX"
 browser = "ブラウザ内蔵"
 
+[options.nav]
+openMenu = "ナビゲーションメニューを開く"
+closeMenu = "ナビゲーションメニューを閉じる"
+groupPreferences = "基本設定"
+groupEngines = "エンジンとルール"
+groupSystem = "システム"
+
 [options.websiteRules]
 title = "ウェブサイトルール"
 description = "特定のウェブサイトの翻訳ルールを設定"
@@ -386,6 +450,7 @@ discardChanges = "変更を破棄"
 
 [settings.about]
 title = "PairTranslateについて"
+descriptionTextSummary = "バージョン情報、機能、リンク、サードパーティに関する情報。"
 version = "バージョン"
 description = "説明"
 descriptionText = """
@@ -431,6 +496,11 @@ contextMean = "文脈上の意味"
 mean = "意味"
 fetchModels = "モデルを取得"
 copyAsMarkdown = "Markdownとしてコピー"
+pin = "ポップアップを固定"
+unpin = "ポップアップの固定を解除"
+playAudio = "発音を再生"
+stopAudio = "発音を停止"
+translationActions = "翻訳操作"
 
 [dictionary.tabs]
 overview = "概要"

@@ -1,0 +1,104 @@
+@layer components {
+	.pt-alert {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--pt-space-3);
+		padding: var(--pt-space-3) var(--pt-space-4);
+		border-radius: var(--pt-radius-md);
+		border: 1px solid var(--pt-border);
+		border-left-width: 3px;
+		background-color: var(--pt-bg-surface);
+		color: var(--pt-ink);
+		font-size: var(--pt-text-sm);
+		line-height: var(--pt-leading-normal);
+	}
+
+	.pt-alert--sm {
+		padding: var(--pt-space-2) var(--pt-space-3);
+		font-size: var(--pt-text-xs);
+	}
+
+	.pt-alert--lg {
+		padding: var(--pt-space-4) var(--pt-space-5);
+		font-size: var(--pt-text-base);
+	}
+
+	.pt-alert__icon {
+		flex-shrink: 0;
+		margin-top: 1px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.pt-alert--info {
+		background-color: var(--pt-info-soft);
+		border-color: var(--pt-info-border);
+		border-left-color: var(--pt-info);
+	}
+
+	.pt-alert--info .pt-alert__icon {
+		color: var(--pt-info);
+	}
+
+	.pt-alert--success {
+		background-color: var(--pt-success-soft);
+		border-color: var(--pt-success-border);
+		border-left-color: var(--pt-success);
+	}
+
+	.pt-alert--success .pt-alert__icon {
+		color: var(--pt-success);
+	}
+
+	.pt-alert--warning {
+		background-color: var(--pt-warning-soft);
+		border-color: var(--pt-warning-border);
+		border-left-color: var(--pt-warning);
+	}
+
+	.pt-alert--warning .pt-alert__icon {
+		color: var(--pt-warning);
+	}
+
+	.pt-alert--danger {
+		background-color: var(--pt-danger-soft);
+		border-color: var(--pt-danger-border);
+		border-left-color: var(--pt-danger);
+	}
+
+	.pt-alert--danger .pt-alert__icon {
+		color: var(--pt-danger);
+	}
+
+	.pt-alert--neutral {
+		background-color: var(--pt-bg-subtle);
+		border-color: var(--pt-border);
+		border-left-color: var(--pt-border-strong);
+	}
+
+	.pt-alert__body {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-1);
+	}
+
+	.pt-alert__title {
+		font-weight: 600;
+		color: var(--pt-ink);
+	}
+
+	.pt-alert__desc {
+		color: var(--pt-ink-secondary);
+		overflow-wrap: anywhere;
+	}
+
+	.pt-alert__actions {
+		flex-shrink: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--pt-space-2);
+	}
+}

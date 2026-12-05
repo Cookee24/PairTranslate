@@ -1,10 +1,9 @@
-import { TriangleAlert } from "lucide-solid";
-import type { Component } from "solid-js";
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { RotateCcw } from "@lucide/solid";
+import { createSignal, onSettled, Show } from "solid-js";
 import { type Browser, browser } from "#imports";
+import { Alert } from "~/components/Alert";
 import { Button } from "~/components/Button";
 import { useSettings } from "~/hooks/settings";
-import { cn } from "~/utils/cn";
 import { STORAGE_KEYS } from "~/utils/constants";
 import { t } from "~/utils/i18n";
 import { generateDefaultSettings } from "~/utils/settings/default";
@@ -14,110 +13,99 @@ import {
 	type SettingsMigrationErrorState,
 } from "~/utils/settings/helper";
 
-interface SettingsRecoveryBannerProps {
+export interface SettingsRecoveryBannerProps {
 	class?: string;
 }
 
-export const SettingsRecoveryBanner: Component<SettingsRecoveryBannerProps> = (
-	props,
-) => {
-	const { setSettings } = useSettings();
-	const [errorInfo, setErrorInfo] = createSignal<
-		SettingsMigrationErrorState | undefined
-	>();
+export const SettingsRecoveryBanner = (props: SettingsRecoveryBannerProps) => {
+	const { replaceSettings } = useSettings();
+	const [errorInfo, setErrorInfo] =
+		createSignal<SettingsMigrationErrorState | null>(null);
 	const [resetting, setResetting] = createSignal(false);
 	const [resetError, setResetError] = createSignal<string | null>(null);
 
-	const fetchErrorState = async () => {
-		try {
-			const info = await getSettingsMigrationError();
-			setErrorInfo(info);
-		} catch (error) {
-			console.error("Failed to read settings migration error flag", error);
-			setErrorInfo(undefined);
-		}
-	};
+	onSettled(() => {
+		let cancelled = false;
+
+		void getSettingsMigrationError().then((info) => {
+			if (!cancelled) {
+				setErrorInfo(info ?? null);
+			}
+		});
+
+		const handleChange = (
+			changes: Record<string, Browser.storage.StorageChange>,
+			area: Browser.storage.AreaName,
+		) => {
+			if (area !== "local") return;
+			if (!(STORAGE_KEYS.settingsMigrationError in changes)) return;
+			const next = changes[STORAGE_KEYS.settingsMigrationError]?.newValue as
+				| SettingsMigrationErrorState
+				| undefined;
+			setErrorInfo(next ?? null);
+		};
+
+		browser.storage.onChanged.addListener(handleChange);
+		return () => {
+			cancelled = true;
+			browser.storage.onChanged.removeListener(handleChange);
+		};
+	});
 
 	const handleReset = async () => {
 		if (!confirm(t("settings.advanced.resetSettingsConfirm"))) {
 			return;
 		}
-
 		setResetting(true);
 		setResetError(null);
 		try {
-			setSettings(generateDefaultSettings());
+			replaceSettings(generateDefaultSettings());
 			await clearSettingsMigrationError();
-			setErrorInfo(undefined);
-			browser.runtime.reload();
-			return;
+			setErrorInfo(null);
 		} catch (error) {
-			console.error("Failed to reset settings", error);
+			console.error("Failed to reset corrupted settings:", error);
 			setResetError(t("migrationError.resetFailed"));
 		} finally {
 			setResetting(false);
 		}
 	};
 
-	onMount(() => {
-		void fetchErrorState();
-		const listener = (
-			changes: {
-				[key: string]: Browser.storage.StorageChange;
-			},
-			area: Browser.storage.AreaName,
-		) => {
-			if (area !== "local") return;
-			const error = changes[STORAGE_KEYS.settingsMigrationError]?.newValue as
-				| SettingsMigrationErrorState
-				| undefined;
-			error && setErrorInfo(error);
-		};
-		browser.storage.onChanged.addListener(listener);
-		onCleanup(() => browser.storage.onChanged.removeListener(listener));
-	});
-
 	return (
 		<Show when={errorInfo()}>
-			<div
-				class={cn(
-					"rounded-box border border-error/40 bg-error/10 p-4 space-y-3",
-					props.class,
-				)}
-			>
-				<div class="space-y-2">
-					<p class="font-semibold text-error flex items-center gap-2">
-						<TriangleAlert class="h-5 w-5" />
-						{t("migrationError.title")}
-					</p>
-					<p class="text-sm text-error-content/80">
-						{t("migrationError.description")}
-					</p>
-					<Show when={errorInfo()?.message}>
-						<p class="text-xs text-error-content/70 wrap-break-word">
-							{t("migrationError.detailsLabel")}: {errorInfo()?.message}
-						</p>
-					</Show>
-				</div>
-				<Button
-					class="w-full justify-center gap-2 text-base"
-					size="lg"
-					variant="error"
-					on:click={handleReset}
-					disabled={resetting()}
+			{(info) => (
+				<Alert
+					variant="warning"
+					class={props.class}
+					title={t("migrationError.title")}
+					actions={
+						<Button
+							variant="warning"
+							size="sm"
+							loading={resetting()}
+							onClick={handleReset}
+						>
+							<Show when={!resetting()}>
+								<RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
+							</Show>
+							<span>
+								{resetting()
+									? t("settings.advanced.resettingSettings")
+									: t("migrationError.resetButton")}
+							</span>
+						</Button>
+					}
 				>
-					<Show
-						when={resetting()}
-						fallback={<span>{t("migrationError.resetButton")}</span>}
-					>
-						<span class="loading loading-spinner loading-sm" />
-						{t("settings.advanced.resettingSettings")}
-					</Show>
-				</Button>
-				<Show when={resetError()}>
-					<p class="text-sm text-error-content">{resetError()}</p>
-				</Show>
-			</div>
+					<div class="pt-stack pt-stack--xs">
+						<p class="pt-text-sm">{t("migrationError.description")}</p>
+						<p class="pt-text-xs pt-muted">
+							{t("migrationError.detailsLabel")}: {info().message}
+						</p>
+						<Show when={resetError()}>
+							<p class="pt-text-xs pt-danger-text">{resetError()}</p>
+						</Show>
+					</div>
+				</Alert>
+			)}
 		</Show>
 	);
 };

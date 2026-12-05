@@ -5,19 +5,21 @@ description = "Eine Browsererweiterung für die nebeneinander liegende Übersetz
 # Navigation
 
 [nav]
-basic = "Grundeinstellungen"
-translation = "Übersetzungsdienste"
-flowControl = "Durchsatzsteuerung"
-llmServices = "LLM-Dienste"
-traditionalServices = "Traditionelle Übersetzung"
+general = "Allgemein & Design"
+translation = "Übersetzung & Modelle"
+interactions = "Interaktionen & Kurzbefehle"
+services = "Übersetzungsdienste"
 websiteRules = "Website-Regeln"
-advanced = "Erweiterte Einstellungen"
-about = "Über"
+system = "Daten & Über"
 website = "Website"
 
 [popup.navigation]
 openOptions = "Weitere Einstellungen"
 openTranslatorWindow = "Übersetzer-Popup öffnen"
+
+[popup.tabs]
+global = "Global"
+website = "Diese Seite"
 
 [translatorWindow]
 [translatorWindow.title]
@@ -36,6 +38,7 @@ result = "Hier erscheinen die Übersetzungen"
 title = "Übersetzungshistorie"
 clear = "Verlauf löschen"
 empty = "Noch keine Übersetzungen gespeichert"
+toggle = "Verlauf umschalten"
 
 [translatorWindow.errors]
 emptyInput = "Bitte zuerst Text zum Übersetzen eingeben"
@@ -50,6 +53,16 @@ toggleMarkdown = "Markdown-Formatierung umschalten"
 
 [translatorWindow.messages]
 copyFailed = "Kopieren fehlgeschlagen"
+copied = "Kopiert"
+
+[translatorWindow.status]
+ready = "Bereit"
+streaming = "Streaming"
+
+[translatorWindow.labels]
+charCount = "$1 Zeichen"
+source = "Quelle"
+translation = "Übersetzung"
 
 # Common UI Elements
 
@@ -61,6 +74,7 @@ edit = "Bearbeiten"
 delete = "Löschen"
 close = "Schließen"
 loading = "Wird geladen..."
+saving = "Wird gespeichert..."
 processing = "Wird verarbeitet..."
 enabled = "Aktiviert"
 disabled = "Deaktiviert"
@@ -90,6 +104,8 @@ globalDefault = "Globaler Standard"
 resetSection = "Abschnitt zurücksetzen"
 yes = "Ja"
 no = "Nein"
+openMenu = "Menü öffnen"
+closeMenu = "Menü schließen"
 
 [popup.domainTimer]
 keepUntil = "Übersetzung aktiviert lassen bis"
@@ -101,6 +117,7 @@ untilClose = "Bis der Browser geschlossen wird"
 closeBrowser = "Browser schließen"
 afterMinutes = "In $1 Min"
 afterHours = "In $1 Std"
+clear = "Timer löschen"
 
 [migrationError]
 title = "Einstellungen müssen zurückgesetzt werden"
@@ -115,8 +132,38 @@ resetFailed = "Fehler beim Zurücksetzen der Einstellungen. Bitte versuchen Sie 
 title = "Einstellungen"
 sectionResetConfirm = "Diesen Abschnitt auf Standardwerte zurücksetzen?"
 
+[settings.general]
+title = "Allgemein & Design"
+description = "Erweiterungsaktivierung, Design, Fortschrittsanzeige und Darstellung der Übersetzung steuern."
+statusCardTitle = "Erweiterungsstatus"
+statusCardDesc = "Hauptschalter zum Aktivieren oder Deaktivieren von PairTranslate auf Webseiten."
+appearanceCardTitle = "Design & Feedback"
+appearanceCardDesc = "Oberflächendesign und Fortschrittsanzeige für Seitenübersetzungen anpassen."
+
+[settings.interactions]
+title = "Interaktionen & Kurzbefehle"
+description = "Schwebenden Button, Auswahlmenü, Seitenauslöser, Eingabefeld-Übersetzung und Kurzbefehle einrichten."
+floatingBallCardTitle = "Schwebender Button"
+floatingBallCardDesc = "Schnellschalter, der am Rand der Webseite verankert ist."
+selectionCardTitle = "Auswahl & Popup"
+selectionCardDesc = "Steuern, was beim Markieren von Text oder Halten einer Zusatztaste erscheint."
+triggersCardTitle = "Seiten- & Eingabe-Auslöser"
+triggersCardDesc = "Übersetzung in Eingabefeldern verwalten."
+shortcutsCardTitle = "Tastaturkurzbefehle"
+shortcutsCardDesc = "Tastenkombinationen für Seiten- und Eingabefeld-Übersetzungen festlegen."
+
+[settings.servicesPage]
+title = "Übersetzungsdienste & Durchsatz"
+description = "LLM-Anbieter, traditionelle APIs sowie globale Ratenbegrenzung und Cache konfigurieren."
+
+[settings.system]
+title = "Daten & Über"
+description = "Übersetzungscache, Sicherung/Zurücksetzen der Konfiguration und Erweiterungsinfos verwalten."
+cacheHint = "Zwischengespeicherte Übersetzungen werden lokal im Browser gespeichert."
+
 [settings.basic]
 title = "Grundeinstellungen"
+description = "Erweiterungsaktivierung, Design, schwebende Schaltfläche, Tastenkürzel und Interaktionen verwalten."
 enableExtension = "Erweiterung aktivieren"
 enableExtensionDesc = "Übersetzungserweiterung aktivieren oder deaktivieren"
 theme = "Design"
@@ -159,6 +206,7 @@ openTranslatorPopup = "Übersetzer-Popup öffnen"
 
 [settings.advanced]
 title = "Erweiterte Einstellungen"
+description = "Übersetzungscache, Import/Export der Einstellungen und Zurücksetzen verwalten."
 cleanCache = "Cache leeren"
 cleanCacheDesc = "Alle Übersetzungs-Cachedaten löschen. Dies kann die Übersetzungen vorübergehend verlangsamen, während der Cache neu aufgebaut wird."
 clearingCache = "Wird gelöscht..."
@@ -187,6 +235,7 @@ backupRestoreDesc = "Exportiere, importiere oder setze deine Einstellungen zurü
 
 [settings.translation]
 title = "Übersetzungseinstellungen"
+description = "Standardsprachen, Anzeigemodus und Übersetzungsmodelle auswählen."
 concurrentRequests = "Gleichzeitige Anfragen"
 concurrentRequestsDesc = "Anzahl der gleichzeitigen Übersetzungsanfragen"
 cacheSize = "Cache-Größe"
@@ -195,6 +244,14 @@ maxBatchSize = "Maximale Batch-Größe"
 maxBatchSizeDesc = "Maximale Anzahl von Texten zum Übersetzen in einem Batch"
 sourceLanguage = "Ausgangssprache"
 targetLanguage = "Zielsprache"
+inputTargetLanguage = "Zielsprache für Eingabefelder"
+inputTargetLanguageDesc = "Standard-Zielsprache beim Übersetzen von Text in Eingabefeldern."
+languagesCardTitle = "Standardsprachen"
+languagesCardDesc = "Standardmäßige Ausgangs- und Zielsprachen für Webseiten und Eingabefelder festlegen."
+behaviorCardTitle = "Anzeigemodus & Umfang"
+behaviorCardDesc = "Darstellung der Übersetzungen und Umfang der übersetzten Seitenelemente wählen."
+modelsCardTitle = "Modellzuweisung"
+modelsCardDesc = "Für jedes Szenario einen Übersetzungs- oder Erklärungsdienst zuweisen."
 autoDetect = "Automatische Erkennung"
 noModel = "Kein Modell"
 translationMode = "Übersetzungsmodus"
@@ -222,8 +279,6 @@ filterInteractive = "Interaktive Elemente filtern"
 filterInteractiveDesc = "Interaktive Elemente wie Schaltflächen, Kopfzeilen, Navigation und Fußzeile überspringen, um unerwünschte Übersetzungen zu vermeiden"
 translateFullPage = "Übersetzungsbereich"
 translateFullPageDesc = "Wenn aktiviert, wird der gesamte Seiteninhalt übersetzt; wenn deaktiviert, wird nur der sichtbare Inhalt übersetzt"
-inTextTranslateIcon = "Übersetzungssymbol im Text anzeigen"
-inTextTranslateIconDesc = "Das Übersetzungssymbol vor jedem übersetzten Absatz anzeigen"
 selectionTranslateEnabled = "$1 + Mausklick/Ziehen zum Übersetzen"
 selectionTranslateHintSuffix = "+ Mausklick/Ziehen zum Übersetzen"
 [settings.flowControl]
@@ -248,6 +303,7 @@ reset = "Felder zurücksetzen"
 
 [settings.llmServices]
 title = "LLM-Dienste"
+description = "OpenAI-, Anthropic-, Gemini- und kompatible Sprachmodell-Endpunkte konfigurieren."
 addService = "Dienst hinzufügen"
 editService = "Dienst bearbeiten"
 deleteService = "Dienst löschen"
@@ -296,6 +352,7 @@ gemini = "Google Gemini"
 
 [settings.traditionalServices]
 title = "Traditionelle Übersetzungsdienste"
+description = "Traditionelle Übersetzungs-APIs und browserinterne Übersetzung konfigurieren."
 addService = "Dienst hinzufügen"
 editService = "Dienst bearbeiten"
 deleteService = "Dienst löschen"
@@ -368,6 +425,13 @@ deepl = "DeepL"
 deeplx = "DeepLX"
 browser = "Browser-integriert"
 
+[options.nav]
+openMenu = "Navigationsmenü öffnen"
+closeMenu = "Navigationsmenü schließen"
+groupPreferences = "Einstellungen"
+groupEngines = "Dienste & Regeln"
+groupSystem = "System"
+
 [options.websiteRules]
 title = "Website-Regeln"
 description = "Konfigurieren Sie Übersetzungsregeln für spezifische Websites"
@@ -386,6 +450,7 @@ discardChanges = "Änderungen verwerfen"
 
 [settings.about]
 title = "Über PairTranslate"
+descriptionTextSummary = "Versionsinformationen, Funktionen, Projektlinks und Hinweise zu Drittanbietern."
 version = "Version"
 description = "Beschreibung"
 descriptionText = """
@@ -431,6 +496,11 @@ contextMean = "Kontextbedeutung"
 mean = "Bedeutung"
 fetchModels = "Modelle abrufen"
 copyAsMarkdown = "Als Markdown kopieren"
+pin = "Popup anheften"
+unpin = "Popup lösen"
+playAudio = "Aussprache abspielen"
+stopAudio = "Aussprache stoppen"
+translationActions = "Übersetzungsaktionen"
 
 [dictionary.tabs]
 overview = "Übersicht"

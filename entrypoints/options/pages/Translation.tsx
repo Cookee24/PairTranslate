@@ -1,9 +1,8 @@
-import { trackStore } from "@solid-primitives/deep";
-import { ArrowRight } from "lucide-solid";
-import { createEffect, createMemo, createSignal, on } from "solid-js";
-import { createStore, reconcile, unwrap } from "solid-js/store";
-import type z from "zod";
-import { ButtonGroup } from "~/components/settings/ButtonGroup";
+import { ArrowRight, Bot, Languages, Sliders } from "@lucide/solid";
+import { createMemo, createSignal, snapshot } from "solid-js";
+import type { z } from "zod";
+import { SegmentedControl } from "~/components/SegmentedControl";
+import { FormField } from "~/components/settings/FormField";
 import { FormGrid } from "~/components/settings/FormGrid";
 import {
 	OptionSelect,
@@ -12,7 +11,6 @@ import {
 import { SectionResetButton } from "~/components/settings/SectionResetButton";
 import { SettingsCard } from "~/components/settings/SettingsCard";
 import { SettingsCheckbox } from "~/components/settings/SettingsCheckbox";
-import { SettingsToggle } from "~/components/settings/SettingsToggle";
 import { useSettings } from "~/hooks/settings";
 import { SUPPORTED_LANGUAGES } from "~/utils/constants";
 import { t } from "~/utils/i18n";
@@ -21,245 +19,287 @@ import * as s from "~/utils/settings/def";
 import { selectServicesByType } from "~/utils/settings/services";
 
 export default (props: { navId: string }) => {
-	const { settings, setSettings } = useSettings();
-	const [localSettings, setLocalSettings] = createStore(settings.translate);
-
-	const [lLMOptions, setLLMOptions] = createSignal<SelectOption[]>([]);
-	const [allOptions, setAllOptions] = createSignal<SelectOption[]>([]);
-
+	const { settings, updateSettings } = useSettings();
+	const [invalidDraft, setInvalidDraft] =
+		createSignal<s.TranslateSettings | null>(null);
 	const [validationErrors, setValidationErrors] =
 		createSignal<z.ZodError | null>(null);
 
-	createEffect(
-		on(
-			() => unwrap(trackStore(localSettings)),
-			(current) => {
-				const result = s.TranslateSettings.safeParse(current);
-				if (!result.success) {
-					setValidationErrors(result.error);
-				} else {
-					setValidationErrors(null);
-					setSettings("translate", reconcile(result.data));
-				}
-			},
-			{ defer: true },
-		),
-	);
+	const current = createMemo(() => invalidDraft() ?? settings.translate);
 
-	createEffect(() => {
-		trackStore(settings.services);
-		const services = unwrap(settings.services);
-		const llmServices = selectServicesByType(services, "llm");
-		const traditionalServices = selectServicesByType(services, "traditional");
-
-		const options: SelectOption[] = [
-			{ value: "", label: t("settings.translation.noModel"), disabled: false },
-		];
-		const lLMOptions = [...options];
-
-		Object.entries(llmServices).forEach(([uuid, service]) => {
-			lLMOptions.push({
-				value: uuid,
-				label: service.name,
-				disabled: false,
-			});
+	const commitChange = (mutator: (draft: s.TranslateSettings) => void) => {
+		const candidate = structuredClone(snapshot(current()));
+		mutator(candidate);
+		const parsed = s.TranslateSettings.safeParse(candidate);
+		if (!parsed.success) {
+			setInvalidDraft(candidate);
+			setValidationErrors(parsed.error);
+			return;
+		}
+		setInvalidDraft(null);
+		setValidationErrors(null);
+		updateSettings((draft) => {
+			draft.translate = parsed.data;
 		});
-
-		const allOptions = [...lLMOptions];
-
-		Object.entries(traditionalServices).forEach(([uuid, service]) => {
-			allOptions.push({
-				value: uuid,
-				label: service.name,
-				disabled: false,
-			});
-		});
-
-		setLLMOptions(lLMOptions);
-		setAllOptions(allOptions);
-	});
-
-	const getFieldError = (fieldPath: string[]) => {
-		if (!validationErrors()) return null;
-		return validationErrors()?.issues.find(
-			(issue) =>
-				issue.path.length === fieldPath.length &&
-				issue.path.every((segment, index) => segment === fieldPath[index]),
-		);
 	};
 
-	const sourceLanguageOptions = createMemo<SelectOption[]>(() => [
+	const getFieldError = (fieldPath: string[]) => {
+		const errs = validationErrors();
+		if (!errs) return undefined;
+		return errs.issues.find(
+			(i) =>
+				i.path.length === fieldPath.length &&
+				i.path.every((seg, idx) => seg === fieldPath[idx]),
+		)?.message;
+	};
+
+	const handleReset = () => {
+		setInvalidDraft(null);
+		setValidationErrors(null);
+		updateSettings((draft) => {
+			draft.translate = generateTranslateSettings();
+		});
+	};
+
+	const llmOptions = createMemo<SelectOption[]>(() => {
+		const llmServices = selectServicesByType(settings.services, "llm");
+		return [
+			{ value: "", label: t("settings.translation.noModel") },
+			...Object.entries(llmServices).map(([id, service]) => ({
+				value: id,
+				label: service.name,
+			})),
+		];
+	});
+
+	const allModelOptions = createMemo<SelectOption[]>(() => {
+		const llmServices = selectServicesByType(settings.services, "llm");
+		const traditionalServices = selectServicesByType(
+			settings.services,
+			"traditional",
+		);
+		return [
+			{ value: "", label: t("settings.translation.noModel") },
+			...Object.entries(llmServices).map(([id, service]) => ({
+				value: id,
+				label: `${service.name} (LLM)`,
+			})),
+			...Object.entries(traditionalServices).map(([id, service]) => ({
+				value: id,
+				label: service.name,
+			})),
+		];
+	});
+
+	const sourceLangOptions = createMemo<SelectOption[]>(() => [
 		{ value: "auto", label: t("settings.translation.autoDetect") },
 		...SUPPORTED_LANGUAGES.map((lang) => ({
 			value: lang.code,
-			label: lang.nativeName,
+			label: `${lang.nativeName} (${lang.name})`,
 		})),
 	]);
 
-	const targetLanguageOptions = createMemo<SelectOption[]>(() =>
+	const targetLangOptions = createMemo<SelectOption[]>(() =>
 		SUPPORTED_LANGUAGES.map((lang) => ({
 			value: lang.code,
-			label: lang.nativeName,
+			label: `${lang.nativeName} (${lang.name})`,
 		})),
 	);
 
-	const handleReset = () => {
-		const defaults = generateTranslateSettings();
-		setLocalSettings(reconcile(defaults));
-	};
-
 	return (
-		<SettingsCard
-			title={t("settings.translation.title")}
-			navId={props.navId}
-			actions={<SectionResetButton onReset={handleReset} />}
-		>
-			<FormGrid gap="lg">
-				<div class="form-control">
-					<label class="label">
-						<span class="label-text">
-							{t("settings.translation.translationMode")}
-						</span>
-					</label>
-					<ButtonGroup
-						options={[
-							{
-								value: "parallel",
-								label: t("settings.translation.modeParallel"),
-							},
-							{
-								value: "replace",
-								label: t("settings.translation.modeReplace"),
-							},
-						]}
-						value={localSettings.translationMode}
-						onChange={(value) =>
-							setLocalSettings(
-								"translationMode",
-								value as "parallel" | "replace",
-							)
-						}
-						title={t("settings.translation.translationModeDesc")}
-					/>
-					<br />
-					<label class="label">
-						<span class="label-text-alt text-xs">
-							{t("settings.translation.translationModeDesc")}
-						</span>
-					</label>
-				</div>
-
-				<SettingsCheckbox
-					label={t("settings.translation.filterInteractive")}
-					helperText={t("settings.translation.filterInteractiveDesc")}
-					checked={localSettings.filterInteractive}
-					onChange={(e) =>
-						setLocalSettings("filterInteractive", e.target.checked)
-					}
-				/>
-
-				<SettingsCheckbox
-					label={t("settings.translation.translateFullPage")}
-					helperText={t("settings.translation.translateFullPageDesc")}
-					checked={localSettings.translateFullPage}
-					onChange={(e) =>
-						setLocalSettings("translateFullPage", e.target.checked)
-					}
-				/>
-
-				<SettingsToggle
-					label={t("settings.translation.inTextTranslateIcon")}
-					helperText={t("settings.translation.inTextTranslateIconDesc")}
-					checked={localSettings.inTextTranslateIconEnabled ?? true}
-					onChange={(e) =>
-						setLocalSettings("inTextTranslateIconEnabled", e.target.checked)
-					}
-				/>
-			</FormGrid>
-			<div class="divider m-0" />
-			<FormGrid gap="lg">
-				<div class="col-span-full rounded-2xl border border-dashed border-base-300 bg-base-50 p-4">
-					<p class="text-xs font-semibold uppercase tracking-wide text-base-content/60">
-						{t("settings.translation.sourceLanguage")} →{" "}
-						{t("settings.translation.targetLanguage")}
+		<div class="pt-stack pt-stack--lg" data-section={props.navId}>
+			<header class="pt-page-header">
+				<div class="pt-page-header__text">
+					<h1 class="pt-page-header__title">
+						{t("settings.translation.title")}
+					</h1>
+					<p class="pt-page-header__subtitle">
+						{t("settings.translation.description")}
 					</p>
-					<div class="mt-3 flex flex-wrap items-center gap-3">
-						<select
-							class="select select-bordered w-full flex-1"
-							value={localSettings.sourceLang}
-							onChange={(e) =>
-								setLocalSettings("sourceLang", e.currentTarget.value)
-							}
-						>
-							{sourceLanguageOptions().map((option) => (
-								<option value={option.value} disabled={option.disabled}>
-									{option.label}
-								</option>
-							))}
-						</select>
-						<div class="rounded-full bg-base-200 p-2">
-							<ArrowRight size={16} />
-						</div>
-						<select
-							class="select select-bordered w-full flex-1"
-							value={localSettings.targetLang}
-							onChange={(e) =>
-								setLocalSettings("targetLang", e.currentTarget.value)
-							}
-						>
-							{targetLanguageOptions().map((option) => (
-								<option value={option.value} disabled={option.disabled}>
-									{option.label}
-								</option>
-							))}
-						</select>
-					</div>
 				</div>
+				<div class="pt-page-header__actions">
+					<SectionResetButton onReset={handleReset} />
+				</div>
+			</header>
 
-				<OptionSelect
-					label={t("settings.translation.inTextTranslateModel")}
-					options={allOptions()}
-					value={localSettings.inTextTranslateModel || ""}
-					error={getFieldError(["inTextTranslateModel"])?.message}
-					onChange={(e) => {
-						const value = e.target.value === "" ? undefined : e.target.value;
-						setLocalSettings("inTextTranslateModel", value);
-					}}
-				/>
+			<SettingsCard
+				title={t("settings.translation.languagesCardTitle")}
+				subtitle={t("settings.translation.languagesCardDesc")}
+				icon={<Languages size={16} strokeWidth={1.75} aria-hidden="true" />}
+				navId={props.navId}
+			>
+				<FormGrid gap="lg">
+					<div class="pt-lang-pair">
+						<div class="pt-lang-pair__row">
+							<OptionSelect
+								label={t("settings.translation.sourceLanguage")}
+								options={sourceLangOptions()}
+								value={current().sourceLang}
+								error={getFieldError(["sourceLang"])}
+								onChange={(e) => {
+									const val = e.currentTarget.value;
+									commitChange((draft) => {
+										draft.sourceLang = val;
+									});
+								}}
+							/>
 
-				<OptionSelect
-					label={t("settings.translation.floatingTranslateModel")}
-					options={allOptions()}
-					value={localSettings.floatingTranslateModel || ""}
-					error={getFieldError(["floatingTranslateModel"])?.message}
-					onChange={(e) => {
-						const value = e.target.value === "" ? undefined : e.target.value;
-						setLocalSettings("floatingTranslateModel", value);
-					}}
-				/>
+							<div class="pt-lang-pair__arrow" aria-hidden="true">
+								<ArrowRight size={15} strokeWidth={1.75} />
+							</div>
 
-				<OptionSelect
-					label={t("settings.translation.floatingExplainModel")}
-					options={lLMOptions()}
-					value={localSettings.floatingExplainModel || ""}
-					error={getFieldError(["floatingExplainModel"])?.message}
-					onChange={(e) => {
-						const value = e.target.value === "" ? undefined : e.target.value;
-						setLocalSettings("floatingExplainModel", value);
-					}}
-				/>
+							<OptionSelect
+								label={t("settings.translation.targetLanguage")}
+								options={targetLangOptions()}
+								value={current().targetLang}
+								error={getFieldError(["targetLang"])}
+								onChange={(e) => {
+									const val = e.currentTarget.value;
+									commitChange((draft) => {
+										draft.targetLang = val;
+									});
+								}}
+							/>
+						</div>
+					</div>
 
-				<OptionSelect
-					label={t("settings.translation.inputTranslateModel")}
-					options={allOptions()}
-					value={localSettings.inputTranslateModel || ""}
-					error={getFieldError(["inputTranslateModel"])?.message}
-					onChange={(e) => {
-						const value = e.target.value === "" ? undefined : e.target.value;
-						setLocalSettings("inputTranslateModel", value);
-					}}
-				/>
-			</FormGrid>
-		</SettingsCard>
+					<OptionSelect
+						label={t("settings.translation.inputTargetLanguage")}
+						helperText={t("settings.translation.inputTargetLanguageDesc")}
+						options={targetLangOptions()}
+						value={current().inputTranslateLang}
+						error={getFieldError(["inputTranslateLang"])}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commitChange((draft) => {
+								draft.inputTranslateLang = val;
+							});
+						}}
+					/>
+				</FormGrid>
+			</SettingsCard>
+
+			<SettingsCard
+				title={t("settings.translation.behaviorCardTitle")}
+				subtitle={t("settings.translation.behaviorCardDesc")}
+				icon={<Sliders size={16} strokeWidth={1.75} aria-hidden="true" />}
+			>
+				<FormGrid gap="lg">
+					<FormField
+						isGroup
+						label={t("settings.translation.translationMode")}
+						helperText={t("settings.translation.translationModeDesc")}
+						error={getFieldError(["translationMode"])}
+					>
+						{(ctx) => (
+							<SegmentedControl
+								size="sm"
+								aria-labelledby={ctx.id}
+								value={current().translationMode}
+								onChange={(mode) =>
+									commitChange((draft) => {
+										draft.translationMode = mode;
+									})
+								}
+								options={[
+									{
+										value: "parallel",
+										label: t("settings.translation.modeParallel"),
+									},
+									{
+										value: "replace",
+										label: t("settings.translation.modeReplace"),
+									},
+								]}
+							/>
+						)}
+					</FormField>
+
+					<SettingsCheckbox
+						label={t("settings.translation.filterInteractive")}
+						helperText={t("settings.translation.filterInteractiveDesc")}
+						checked={current().filterInteractive}
+						onChange={(e) => {
+							const checked = e.currentTarget.checked;
+							commitChange((draft) => {
+								draft.filterInteractive = checked;
+							});
+						}}
+					/>
+
+					<SettingsCheckbox
+						label={t("settings.translation.translateFullPage")}
+						helperText={t("settings.translation.translateFullPageDesc")}
+						checked={current().translateFullPage}
+						onChange={(e) => {
+							const checked = e.currentTarget.checked;
+							commitChange((draft) => {
+								draft.translateFullPage = checked;
+							});
+						}}
+					/>
+				</FormGrid>
+			</SettingsCard>
+
+			<SettingsCard
+				title={t("settings.translation.modelsCardTitle")}
+				subtitle={t("settings.translation.modelsCardDesc")}
+				icon={<Bot size={16} strokeWidth={1.75} aria-hidden="true" />}
+			>
+				<FormGrid cols={2}>
+					<OptionSelect
+						label={t("settings.translation.inTextTranslateModel")}
+						options={allModelOptions()}
+						value={current().inTextTranslateModel ?? ""}
+						error={getFieldError(["inTextTranslateModel"])}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commitChange((draft) => {
+								draft.inTextTranslateModel = val || undefined;
+							});
+						}}
+					/>
+
+					<OptionSelect
+						label={t("settings.translation.floatingTranslateModel")}
+						options={allModelOptions()}
+						value={current().floatingTranslateModel ?? ""}
+						error={getFieldError(["floatingTranslateModel"])}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commitChange((draft) => {
+								draft.floatingTranslateModel = val || undefined;
+							});
+						}}
+					/>
+
+					<OptionSelect
+						label={t("settings.translation.floatingExplainModel")}
+						options={llmOptions()}
+						value={current().floatingExplainModel ?? ""}
+						error={getFieldError(["floatingExplainModel"])}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commitChange((draft) => {
+								draft.floatingExplainModel = val || undefined;
+							});
+						}}
+					/>
+
+					<OptionSelect
+						label={t("settings.translation.inputTranslateModel")}
+						options={allModelOptions()}
+						value={current().inputTranslateModel ?? ""}
+						error={getFieldError(["inputTranslateModel"])}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commitChange((draft) => {
+								draft.inputTranslateModel = val || undefined;
+							});
+						}}
+					/>
+				</FormGrid>
+			</SettingsCard>
+		</div>
 	);
 };

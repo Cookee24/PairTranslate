@@ -1,221 +1,171 @@
-import { Check, Loader } from "lucide-solid";
-import { spring } from "motion";
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	on,
-	onCleanup,
-	Show,
-} from "solid-js";
+import { Check, Loader } from "@lucide/solid";
+import { createSignal, onCleanup, Show } from "solid-js";
 import { browser } from "#imports";
 import { Button } from "~/components/Button";
-import { animatedHover } from "~/hooks/animation";
+import { onElementEvent } from "~/hooks/interactions";
 import { useProgressIndicator } from "~/hooks/progress-indicator";
 import { useSettings } from "~/hooks/settings";
-import { animate } from "~/utils/animate";
-import {
-	DATA_GRABBING_CONTAINER,
-	DATA_PREVENT_SCROLL,
-} from "~/utils/constants";
+import { DATA_PREVENT_SCROLL } from "~/utils/constants";
 import { t } from "~/utils/i18n";
 
-interface Props {
-	translateEnabled?: boolean;
-	onSwitch?: () => void;
+export interface FloatingBallProps {
+	translateEnabled: boolean;
+	onSwitch: () => void;
 }
 
-// A small movement threshold in pixels to distinguish a click from a drag.
-const DRAG_THRESHOLD = 5;
+const clampVh = (vh: number) => Math.max(5, Math.min(92, vh));
 
-export default (props: Props) => {
-	const { settings, setSettings } = useSettings();
-	const [ref, setRef] = createSignal<HTMLDivElement>();
-	const [top, setTop] = createSignal(0);
-	const isLeft = createMemo(
-		() => settings.basic.floatingBallPosition.side === "left",
-	);
-
+export default (props: FloatingBallProps) => {
+	const { settings, updateSettings } = useSettings();
 	const { counter } = useProgressIndicator();
-	const progressing = createMemo(() => counter() > 0);
 
-	const exitedState = () => (isLeft() ? "-50%" : "50%");
-	const enter = (element: Element) =>
-		animate(
-			element,
-			{ transform: `translateX(0)`, opacity: 1 },
-			{ type: spring, bounce: 0, duration: 0.3 },
-		);
-	const exit = (element: Element) =>
-		animate(
-			element,
-			{
-				transform: `translateX(${exitedState()})`,
-				opacity: 0.5,
-			},
-			{ type: spring, bounce: 0, duration: 0.3 },
-		);
-	animatedHover(ref, () => !isDragging(), enter, exit);
+	const [topVh, setTopVh] = createSignal(
+		() => settings.interactions.floatingBallPosition.top,
+	);
+	const [sideOverride, setSideOverride] = createSignal<"left" | "right" | null>(
+		null,
+	);
+	const [dragging, setDragging] = createSignal(false);
 
-	const [isDragging, setIsDragging] = createSignal(false);
+	const activeSide = () =>
+		sideOverride() ?? settings.interactions.floatingBallPosition.side;
 
-	let wasDragged = false;
+	let activeCleanup: (() => void) | undefined;
+	onCleanup(() => activeCleanup?.());
 
-	let startX = 0;
-	let startY = 0;
-	let initialTop = 0;
+	const beginDrag = (startX: number, startY: number) => {
+		activeCleanup?.();
+		const initialTopPx = (topVh() / 100) * window.innerHeight;
+		let moved = false;
 
-	createEffect(() => {
-		setTop(settings.basic.floatingBallPosition.top);
+		const handleMove = (clientX: number, clientY: number) => {
+			if (!moved) {
+				const dist = Math.hypot(clientX - startX, clientY - startY);
+				if (dist <= 4) return;
+				moved = true;
+				setDragging(true);
+				document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
+			}
+
+			const nextVh = clampVh(
+				((initialTopPx + (clientY - startY)) / window.innerHeight) * 100,
+			);
+			const nextSide: "left" | "right" =
+				clientX < window.innerWidth / 2 ? "left" : "right";
+			setTopVh(nextVh);
+			setSideOverride(nextSide);
+		};
+
+		const onMouseMove = (e: MouseEvent) => handleMove(e.clientX, e.clientY);
+		const onTouchMove = (e: TouchEvent) => {
+			const touch = e.touches[0];
+			if (touch) handleMove(touch.clientX, touch.clientY);
+		};
+
+		const cleanup = () => {
+			document.removeEventListener("mousemove", onMouseMove);
+			document.removeEventListener("mouseup", finish);
+			document.removeEventListener("touchmove", onTouchMove);
+			document.removeEventListener("touchend", finish);
+			document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
+			activeCleanup = undefined;
+		};
+
+		const finish = () => {
+			cleanup();
+			if (moved) {
+				const finalTop = clampVh(topVh());
+				const finalSide = activeSide();
+				setDragging(false);
+				setSideOverride(null);
+				updateSettings((draft) => {
+					draft.interactions.floatingBallPosition.top = Math.round(finalTop);
+					draft.interactions.floatingBallPosition.side = finalSide;
+				});
+			} else {
+				props.onSwitch();
+			}
+		};
+
+		document.addEventListener("mousemove", onMouseMove);
+		document.addEventListener("mouseup", finish);
+		document.addEventListener("touchmove", onTouchMove, { passive: true });
+		document.addEventListener("touchend", finish);
+		activeCleanup = cleanup;
+	};
+
+	const onMouseDown = onElementEvent("mousedown", (e) => {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		beginDrag(e.clientX, e.clientY);
 	});
 
-	const handleDragStart = (e: MouseEvent | TouchEvent) => {
-		const isTouch = "touches" in e;
-		const firstTouch = isTouch ? e.touches[0] : undefined;
-		if (isTouch && !firstTouch) return;
-
-		setIsDragging(true);
-		wasDragged = false;
-		e.preventDefault();
-
-		startX = firstTouch ? firstTouch.clientX : (e as MouseEvent).clientX;
-		startY = firstTouch ? firstTouch.clientY : (e as MouseEvent).clientY;
-		initialTop = top();
-
-		isTouch && document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
-		document.body.setAttribute(DATA_GRABBING_CONTAINER, "");
-	};
-
-	const handleDragMove = (e: MouseEvent | TouchEvent) => {
-		if (!isDragging()) return;
-
-		const isTouch = "touches" in e;
-		const firstTouch = isTouch ? e.touches[0] : undefined;
-		if (isTouch && !firstTouch) return;
-
-		const currentX = firstTouch
-			? firstTouch.clientX
-			: (e as MouseEvent).clientX;
-		const currentY = firstTouch
-			? firstTouch.clientY
-			: (e as MouseEvent).clientY;
-
-		if (!wasDragged) {
-			const movedDistance = Math.sqrt(
-				(currentX - startX) ** 2 + (currentY - startY) ** 2,
-			);
-			if (movedDistance > DRAG_THRESHOLD) {
-				wasDragged = true;
-			}
-		}
-
-		if (!wasDragged) {
-			return;
-		}
-
-		const deltaY = currentY - startY;
-		const deltaVh = (deltaY / window.innerHeight) * 100;
-		let newTop = initialTop + deltaVh;
-
-		const elementHeight = ref()?.clientHeight || 50;
-		const elementHeightVh = (elementHeight / window.innerHeight) * 100;
-		const maxTop = 100 - elementHeightVh;
-
-		newTop = Math.max(0, Math.min(newTop, maxTop));
-
-		setTop(newTop);
-	};
-
-	const handleDragEnd = () => {
-		if (!isDragging()) return;
-		setIsDragging(false);
-
-		if (wasDragged) {
-			setSettings("basic", "floatingBallPosition", "top", top());
-		}
-
-		const ref_ = ref();
-		ref_ && exit(ref_);
-
-		document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
-		document.body.removeAttribute(DATA_GRABBING_CONTAINER);
-	};
-
-	createEffect(
-		on(
-			isDragging,
-			(dragging) => {
-				if (dragging) {
-					window.addEventListener("mousemove", handleDragMove);
-					window.addEventListener("mouseup", handleDragEnd);
-					window.addEventListener("touchmove", handleDragMove);
-					window.addEventListener("touchend", handleDragEnd);
-
-					onCleanup(() => {
-						document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
-						window.removeEventListener("mousemove", handleDragMove);
-						window.removeEventListener("mouseup", handleDragEnd);
-						window.removeEventListener("touchmove", handleDragMove);
-						window.removeEventListener("touchend", handleDragEnd);
-					});
-				}
-			},
-			{ defer: true },
-		),
+	const onTouchStart = onElementEvent(
+		"touchstart",
+		(e) => {
+			const touch = e.touches[0];
+			if (touch) beginDrag(touch.clientX, touch.clientY);
+		},
+		{ passive: true },
 	);
 
 	return (
 		<div
-			ref={setRef}
-			class="fixed p-2 opacity-50"
-			classList={{
-				"left-0": isLeft(),
-				"right-0": !isLeft(),
-			}}
-			style={{
-				top: `${top()}vh`,
-				transform: `translateX(${exitedState()})`,
-			}}
+			class={[
+				"pt-floating-ball",
+				`pt-floating-ball--${activeSide()}`,
+				{ "pt-floating-ball--dragging": dragging() },
+			]}
+			style={{ top: `${topVh()}vh` }}
 		>
 			<Button
-				variant={props.translateEnabled ? "success" : "ghost"}
-				onMouseDown={handleDragStart}
-				onTouchStart={handleDragStart}
-				onClick={() => {
-					if (wasDragged) return;
-					props.onSwitch?.();
+				ref={[onMouseDown, onTouchStart]}
+				circle
+				iconOnly
+				aria-label={t("common.floatingBallIcon")}
+				aria-pressed={props.translateEnabled ? "true" : "false"}
+				class={[
+					"pt-floating-ball__btn",
+					{
+						"pt-floating-ball__btn--active": props.translateEnabled,
+						"pt-floating-ball__btn--dragging": dragging(),
+					},
+				]}
+				onKeyDown={(e) => {
+					if (e.key === "Enter" || e.key === " ") {
+						e.preventDefault();
+						props.onSwitch();
+					}
 				}}
-				class="btn-circle shadow-lg relative self-end"
-				classList={{ "cursor-grabbing": isDragging() }}
-				size="md"
 			>
-				<Show when={props.translateEnabled}>
-					{progressing() ? (
-						<Loader
-							class="p-1 bg-accent text-accent-content rounded-full animate-spin"
-							style={{
-								position: "absolute",
-								[isLeft() ? "right" : "left"]: "0",
-								bottom: "0",
-							}}
-							size={12}
-						/>
-					) : (
-						<Check
-							class="p-1 bg-success text-success-content rounded-full"
-							style={{
-								position: "absolute",
-								[isLeft() ? "right" : "left"]: "0",
-								bottom: "0",
-							}}
-							size={12}
-						/>
-					)}
+				<span class="pt-floating-ball__media">
+					<img
+						src={browser.runtime.getURL("/icons/48.png")}
+						alt=""
+						class="pt-floating-ball__icon"
+					/>
+				</span>
+				<Show when={props.translateEnabled || counter() > 0}>
+					<span
+						class={[
+							"pt-floating-ball__status",
+							`pt-floating-ball__status--${activeSide()}`,
+							{ "pt-floating-ball__status--loading": counter() > 0 },
+						]}
+						aria-hidden="true"
+					>
+						<Show
+							when={counter() > 0}
+							fallback={<Check size={9} strokeWidth={2.5} />}
+						>
+							<Loader
+								size={9}
+								strokeWidth={2.25}
+								class="pt-floating-ball__spin"
+							/>
+						</Show>
+					</span>
 				</Show>
-				<img
-					src={browser.runtime.getURL("/icons/128.png")}
-					alt={t("common.floatingBallIcon")}
-				/>
 			</Button>
 		</div>
 	);

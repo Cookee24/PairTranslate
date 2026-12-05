@@ -1,5 +1,4 @@
-import type { JSX } from "solid-js";
-import { render } from "solid-js/web";
+import { type JSX, render } from "@solidjs/web";
 import { DATA_CONTAINER, DATA_STYLE } from "~/utils/constants";
 
 let _dispose: (() => void) | null = null;
@@ -12,23 +11,37 @@ export const mountOverlay = (app: () => JSX.Element) => {
 
 	const stylePromise =
 		import.meta.env.MODE === "production"
-			? // This will not auto reload in dev mode
-				window.rpc.getContentStyles()
-			: import("~/utils/css").then(({ getContentStyles }) =>
-					getContentStyles(),
-				);
+			? window.rpc.getShadowCss()
+			: import("~/utils/css").then(({ getShadowCss }) => getShadowCss());
 
-	stylePromise.then(([documentCss, shadowCss]: [string, string]) =>
+	let cancelled = false;
+
+	stylePromise.then((shadowCss: string) =>
 		requestAnimationFrame(() => {
-			const styleEl = document.createElement("style");
-			styleEl.textContent = documentCss;
-			styleEl.setAttribute(DATA_STYLE, "");
-			document.head.appendChild(styleEl);
+			if (cancelled) return;
 
-			const shadowStyleEl = document.createElement("style");
-			shadowStyleEl.textContent = shadowCss;
-			shadowStyleEl.setAttribute(DATA_STYLE, "");
-			root.appendChild(shadowStyleEl);
+			let shadowStyleEl: HTMLStyleElement | null = null;
+			let usedAdopted = false;
+			if (
+				typeof CSSStyleSheet !== "undefined" &&
+				"adoptedStyleSheets" in root
+			) {
+				try {
+					const sheet = new CSSStyleSheet();
+					sheet.replaceSync(shadowCss);
+					root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+					usedAdopted = true;
+				} catch {
+					usedAdopted = false;
+				}
+			}
+
+			if (!usedAdopted) {
+				shadowStyleEl = document.createElement("style");
+				shadowStyleEl.textContent = shadowCss;
+				shadowStyleEl.setAttribute(DATA_STYLE, "");
+				root.appendChild(shadowStyleEl);
+			}
 
 			document.body.appendChild(container);
 
@@ -36,12 +49,15 @@ export const mountOverlay = (app: () => JSX.Element) => {
 			const solidDispose = render(app, root);
 			_dispose = () => {
 				solidDispose();
-				document.body.removeChild(container);
-				document.head.removeChild(styleEl);
+				container.remove();
+				shadowStyleEl?.remove();
 				_dispose = null;
 			};
 		}),
 	);
 
-	return () => _dispose?.();
+	return () => {
+		cancelled = true;
+		_dispose?.();
+	};
 };

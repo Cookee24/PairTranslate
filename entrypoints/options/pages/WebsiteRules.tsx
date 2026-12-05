@@ -1,10 +1,12 @@
-import { GlobeLock, Pencil, Plus, Trash2 } from "lucide-solid";
-import { createSignal, For, Show } from "solid-js";
+import { GlobeLock, Pencil, Plus, Trash2 } from "@lucide/solid";
+import { createEffect, createSignal, For, Show, snapshot } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { Button } from "~/components/Button";
-import { Modal } from "~/components/Modal";
+import { EmptyState } from "~/components/Card";
+import { Dialog } from "~/components/Dialog";
 import { SectionResetButton } from "~/components/settings/SectionResetButton";
 import { SettingsCard } from "~/components/settings/SettingsCard";
+import { Tooltip } from "~/components/Tooltip";
 import { WebsiteRuleEditor } from "~/components/website-rule/Editor";
 import { useSettings } from "~/hooks/settings";
 import { t } from "~/utils/i18n";
@@ -12,188 +14,230 @@ import { generateWebsiteRuleSettings } from "~/utils/settings";
 import type { WebsiteRuleSettings } from "~/utils/settings/def";
 import { useWebsiteRuleManagement } from "../hooks/useWebsiteRuleManagement";
 
+const cloneRule = (rule: WebsiteRuleSettings): WebsiteRuleSettings => {
+	const raw = snapshot(rule);
+	return {
+		...raw,
+		urlPatterns: [...raw.urlPatterns],
+		translationStyle: raw.translationStyle
+			? { ...raw.translationStyle }
+			: undefined,
+	};
+};
+
 export default (props: { navId: string }) => {
-	const { settings, setSettings } = useSettings();
+	const { settings, updateSettings } = useSettings();
 	const [showConfirmClose, setShowConfirmClose] = createSignal(false);
+	const [draftRule, setDraftRule] = createSignal<WebsiteRuleSettings>({
+		urlPatterns: [],
+	});
+	const [initialSnapshot, setInitialSnapshot] = createSignal("");
 
-	let changed = false;
-	let currentRule: WebsiteRuleSettings | null = null;
-
-	const {
-		rules,
-		showModal,
-		editingRule,
-		handleAddRule,
-		handleEditRule,
-		handleDeleteRule,
-		handleSaveRule,
-		handleCloseModal,
-	} = useWebsiteRuleManagement(
+	const ruleMgmt = useWebsiteRuleManagement(
 		() => settings.websiteRules,
-		(updater) => setSettings("websiteRules", updater),
+		(mutator) =>
+			updateSettings((draft) => {
+				mutator(draft.websiteRules);
+			}),
 	);
 
-	const handleSave = () => {
-		if (currentRule) {
-			handleSaveRule(currentRule);
-			handleCloseModal();
-			changed = false;
-		}
-	};
+	createEffect(
+		() => [ruleMgmt.showModal(), ruleMgmt.editingRule()] as const,
+		([isOpen, editing]) => {
+			if (!isOpen) return;
+			const seed: WebsiteRuleSettings = editing
+				? cloneRule(editing[1])
+				: { urlPatterns: [] };
+			setDraftRule(seed);
+			setInitialSnapshot(JSON.stringify(seed));
+			setShowConfirmClose(false);
+		},
+	);
 
-	const handleClose = () => {
-		if (changed) {
+	const isDirty = () => JSON.stringify(draftRule()) !== initialSnapshot();
+
+	const handleAttemptClose = () => {
+		if (isDirty()) {
 			setShowConfirmClose(true);
 		} else {
-			handleCloseModal();
+			ruleMgmt.handleCloseModal();
 		}
 	};
 
-	const confirmClose = () => {
-		setShowConfirmClose(false);
-		handleCloseModal();
+	const handleConfirmSave = () => {
+		ruleMgmt.handleSaveRule(draftRule());
+		ruleMgmt.handleCloseModal();
 	};
 
-	const handleReset = () =>
-		setSettings("websiteRules", () => generateWebsiteRuleSettings());
+	const handleDiscardChanges = () => {
+		setShowConfirmClose(false);
+		ruleMgmt.handleCloseModal();
+	};
+
+	const handleReset = () => {
+		updateSettings((draft) => {
+			draft.websiteRules = generateWebsiteRuleSettings();
+		});
+	};
 
 	return (
-		<>
-			<SettingsCard
-				title={t("options.websiteRules.title")}
-				navId={props.navId}
-				actions={<SectionResetButton onReset={handleReset} />}
-			>
-				<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-200 bg-base-50 px-4 py-3">
-					<p class="text-sm text-base-content/70 flex-1">
+		<div class="pt-stack pt-stack--lg" data-section={props.navId}>
+			<header class="pt-page-header">
+				<div class="pt-page-header__text">
+					<h1 class="pt-page-header__title">
+						{t("options.websiteRules.title")}
+					</h1>
+					<p class="pt-page-header__subtitle">
 						{t("options.websiteRules.description")}
 					</p>
-					<Button variant="primary" size="sm" onClick={handleAddRule}>
-						<Plus size={16} />
-						{t("options.websiteRules.addRule")}
+				</div>
+				<div class="pt-page-header__actions">
+					<SectionResetButton onReset={handleReset} />
+					<Button
+						variant="primary"
+						size="sm"
+						onClick={() => ruleMgmt.handleAddRule()}
+					>
+						<Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+						<span>{t("options.websiteRules.addRule")}</span>
 					</Button>
 				</div>
+			</header>
 
-				<Show when={rules().length === 0}>
-					<div class="mt-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-base-300 bg-base-50 p-8 text-base-content/70">
-						<GlobeLock size={36} class="mb-3 text-base-content/60" />
-						<p class="text-base font-semibold">
-							{t("options.websiteRules.noRulesConfigured")}
-						</p>
-						<p class="mt-2 text-sm">{t("options.websiteRules.noRulesDesc")}</p>
-						<button
-							type="button"
-							class="btn btn-xs btn-outline mt-4"
-							onClick={handleAddRule}
-						>
-							{t("options.websiteRules.addRule")}
-						</button>
-					</div>
-				</Show>
-
-				<Show when={rules().length > 0}>
-					<div class="mt-4 overflow-x-auto rounded-2xl border border-base-200 bg-base-100">
-						<table class="table w-full text-sm">
+			<SettingsCard title={t("options.websiteRules.title")} navId={props.navId}>
+				<Show
+					when={ruleMgmt.rules().length > 0}
+					fallback={
+						<EmptyState
+							icon={
+								<GlobeLock size={24} strokeWidth={1.75} aria-hidden="true" />
+							}
+							title={t("options.websiteRules.noRulesConfigured")}
+							description={t("options.websiteRules.noRulesDesc")}
+							action={
+								<Button
+									variant="primary"
+									size="sm"
+									onClick={() => ruleMgmt.handleAddRule()}
+								>
+									<Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+									<span>{t("options.websiteRules.addRule")}</span>
+								</Button>
+							}
+						/>
+					}
+				>
+					<div class="pt-table-wrap">
+						<table class="pt-table">
 							<thead>
-								<tr class="text-xs uppercase tracking-wide text-base-content/60">
-									<th class="w-12 font-medium">#</th>
-									<th class="font-medium">
-										{t("options.websiteRules.urlPatterns")}
+								<tr>
+									<th>{t("options.websiteRules.urlPatterns")}</th>
+									<th>{t("options.websiteRules.translationMode")}</th>
+									<th>{t("options.websiteRules.languages")}</th>
+									<th class="pt-table__actions">
+										<span class="pt-sr-only">
+											{`${t("common.edit")}/${t("common.delete")}`}
+										</span>
 									</th>
-									<th class="font-medium">
-										{t("options.websiteRules.translationMode")}
-									</th>
-									<th class="font-medium">
-										{t("options.websiteRules.languages")}
-									</th>
-									<th
-										class="w-32 text-right font-medium"
-										aria-label={`${t("common.edit")}/${t("common.delete")}`}
-									></th>
 								</tr>
 							</thead>
 							<tbody>
-								<For each={rules()}>
-									{([index, rule]) => (
+								<For each={ruleMgmt.rules()} keyed={false}>
+									{(entry) => (
 										<tr>
-											<td class="align-top py-4 text-sm font-semibold text-base-content">
-												{index + 1}
-											</td>
-											<td class="align-top py-4">
-												<div class="flex flex-wrap gap-1">
-													<For each={rule.urlPatterns}>
-														{(pattern) => (
-															<Badge variant="secondary" size="sm">
-																{pattern}
-															</Badge>
-														)}
-													</For>
-												</div>
-											</td>
-											<td class="align-top py-4 text-sm text-base-content/70">
-												<div class="space-y-1">
-													<Show when={rule.enableTranslation !== undefined}>
-														<p class="text-base-content">
-															<span class="font-medium">
-																{t("options.websiteRules.translationEnabled")}:
-															</span>{" "}
-															{rule.enableTranslation
-																? t("common.yes")
-																: t("common.no")}
-														</p>
-													</Show>
-													<Show when={rule.translateMode !== undefined}>
-														<p>
-															<span class="font-medium">
-																{t("options.websiteRules.translationMode")}:
-															</span>{" "}
-															{rule.translateMode === "parallel"
-																? t("websiteRule.modeParallel")
-																: t("websiteRule.modeReplace")}
-														</p>
+											<td>
+												<div class="pt-row">
+													<Show
+														when={entry()[1].urlPatterns.length > 0}
+														fallback={
+															<span class="pt-muted pt-text-xs">
+																{t("websiteRule.noPatterns")}
+															</span>
+														}
+													>
+														<For each={entry()[1].urlPatterns} keyed={false}>
+															{(pattern) => (
+																<Badge
+																	size="xs"
+																	variant="accent"
+																	class="pt-mono"
+																>
+																	{pattern()}
+																</Badge>
+															)}
+														</For>
 													</Show>
 												</div>
 											</td>
-											<td class="align-top py-4 text-sm text-base-content/70">
-												<Show
-													when={
-														rule.sourceLang !== undefined ||
-														rule.targetLang !== undefined
-													}
-													fallback={
-														<span class="text-base-content">
-															{t("settings.translation.autoDetect")} →{" "}
-															{t("common.globalDefault")}
+											<td>
+												<div class="pt-stack pt-stack--xs">
+													<Show
+														when={entry()[1].enableTranslation !== undefined}
+													>
+														<span class="pt-text-xs">
+															{t("options.websiteRules.translationEnabled")}:{" "}
+															<strong>
+																{entry()[1].enableTranslation
+																	? t("common.yes")
+																	: t("common.no")}
+															</strong>
 														</span>
-													}
-												>
-													<span class="text-base-content">
-														{rule.sourceLang ||
-															t("settings.translation.autoDetect")}{" "}
-														→ {rule.targetLang || t("common.globalDefault")}
+													</Show>
+													<span class="pt-text-xs">
+														{t("options.websiteRules.translationMode")}:{" "}
+														<strong>
+															{entry()[1].translateMode === "parallel"
+																? t("websiteRule.modeParallel")
+																: entry()[1].translateMode === "replace"
+																	? t("websiteRule.modeReplace")
+																	: t("common.globalDefault")}
+														</strong>
 													</span>
-												</Show>
+												</div>
 											</td>
-											<td class="align-top py-4 text-right">
-												<div class="join justify-end">
-													<Button
-														variant="ghost"
-														size="sm"
-														class="join-item tooltip"
-														data-tip={t("common.edit")}
-														onClick={() => handleEditRule(index)}
-													>
-														<Pencil size={16} />
-													</Button>
-													<Button
-														variant="ghost"
-														size="sm"
-														class="join-item tooltip"
-														data-tip={t("common.delete")}
-														onClick={() => handleDeleteRule(index)}
-													>
-														<Trash2 size={16} />
-													</Button>
+											<td>
+												<span class="pt-text-xs pt-mono">
+													{entry()[1].sourceLang ||
+														t("settings.translation.autoDetect")}{" "}
+													→ {entry()[1].targetLang || t("common.globalDefault")}
+												</span>
+											</td>
+											<td class="pt-table__actions">
+												<div class="pt-row">
+													<Tooltip tip={t("common.edit")}>
+														<Button
+															size="xs"
+															variant="ghost"
+															iconOnly
+															aria-label={`${t("common.edit")} #${entry()[0] + 1}`}
+															onClick={() =>
+																ruleMgmt.handleEditRule(entry()[0])
+															}
+														>
+															<Pencil
+																size={14}
+																strokeWidth={1.75}
+																aria-hidden="true"
+															/>
+														</Button>
+													</Tooltip>
+													<Tooltip tip={t("common.delete")}>
+														<Button
+															size="xs"
+															variant="ghost"
+															iconOnly
+															aria-label={`${t("common.delete")} #${entry()[0] + 1}`}
+															onClick={() =>
+																ruleMgmt.handleDeleteRule(entry()[0])
+															}
+														>
+															<Trash2
+																size={14}
+																strokeWidth={1.75}
+																aria-hidden="true"
+															/>
+														</Button>
+													</Tooltip>
 												</div>
 											</td>
 										</tr>
@@ -205,52 +249,47 @@ export default (props: { navId: string }) => {
 				</Show>
 			</SettingsCard>
 
-			<Modal
-				open={showModal()}
-				onClose={handleClose}
+			<Dialog
+				open={ruleMgmt.showModal()}
+				onClose={handleAttemptClose}
+				size="lg"
 				title={
-					editingRule()
+					ruleMgmt.editingRule()
 						? t("options.websiteRules.editRule")
 						: t("options.websiteRules.addRule")
 				}
-				actions={
+				footer={
 					<>
-						<Button variant="ghost" onClick={handleClose}>
+						<Button variant="ghost" onClick={handleAttemptClose}>
 							{t("common.cancel")}
 						</Button>
-						<Button variant="primary" onClick={handleSave}>
+						<Button variant="primary" onClick={handleConfirmSave}>
 							{t("common.save")}
 						</Button>
 					</>
 				}
 			>
-				<WebsiteRuleEditor
-					s={editingRule()?.[1] ?? { urlPatterns: [] }}
-					onChange={(val) => {
-						changed = true;
-						currentRule = val;
-					}}
-				/>
-			</Modal>
+				<WebsiteRuleEditor s={draftRule()} onSave={setDraftRule} />
+			</Dialog>
 
-			{/* Confirm close dialog */}
-			<Modal
+			<Dialog
 				open={showConfirmClose()}
 				onClose={() => setShowConfirmClose(false)}
+				size="sm"
 				title={t("options.websiteRules.unsavedChanges")}
-				actions={
+				footer={
 					<>
 						<Button variant="ghost" onClick={() => setShowConfirmClose(false)}>
 							{t("common.cancel")}
 						</Button>
-						<Button variant="warning" onClick={confirmClose}>
+						<Button variant="danger" onClick={handleDiscardChanges}>
 							{t("options.websiteRules.discardChanges")}
 						</Button>
 					</>
 				}
 			>
-				<p>{t("options.websiteRules.unsavedChangesDesc")}</p>
-			</Modal>
-		</>
+				<p class="pt-text-sm">{t("options.websiteRules.unsavedChangesDesc")}</p>
+			</Dialog>
+		</div>
 	);
 };

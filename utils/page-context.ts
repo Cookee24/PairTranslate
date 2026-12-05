@@ -20,7 +20,7 @@ const getMetaKeywords = (): string[] => {
 
 const getMainHeading = (): string => {
 	const h1 = document.querySelector("h1");
-	return h1?.innerText?.trim() || "";
+	return h1?.textContent?.trim() || "";
 };
 
 const getExtraMeta = (): Record<string, string> => {

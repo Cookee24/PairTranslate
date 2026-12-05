@@ -1,424 +1,408 @@
-import { trackStore } from "@solid-primitives/deep";
-import { Plus, Trash2 } from "lucide-solid";
-import { createEffect, createMemo, For, on, Show } from "solid-js";
-import { createStore, reconcile, unwrap } from "solid-js/store";
+import { Plus, Trash2 } from "@lucide/solid";
+import { createMemo, createSignal, For, Show, snapshot } from "solid-js";
 import { Button } from "~/components/Button";
 import { Input } from "~/components/Input";
-import { Select } from "~/components/Select";
-import { ButtonGroup } from "~/components/settings/ButtonGroup";
+import { SegmentedControl } from "~/components/SegmentedControl";
 import { FormField } from "~/components/settings/FormField";
-import type { SelectOption } from "~/components/settings/OptionSelect";
+import { FormGrid } from "~/components/settings/FormGrid";
+import {
+	OptionSelect,
+	type SelectOption,
+} from "~/components/settings/OptionSelect";
 import { TranslationStyleControls } from "~/components/settings/TranslationStyleControls";
 import { useSettings } from "~/hooks/settings";
 import { SUPPORTED_LANGUAGES } from "~/utils/constants";
 import { t } from "~/utils/i18n";
-import type { WebsiteRuleSettings } from "~/utils/settings";
+import type { WebsiteRuleSettings } from "~/utils/settings/def";
 import { selectServicesByType } from "~/utils/settings/services";
 
-interface Props {
+interface WebsiteRuleEditorProps {
 	s: WebsiteRuleSettings;
-	onChange?: (newSettings: WebsiteRuleSettings) => void;
+	onSave: (s: WebsiteRuleSettings) => void;
 }
 
-export const WebsiteRuleEditor = (props: Props) => {
-	const { settings } = useSettings();
-	const [local, setLocal] = createStore<WebsiteRuleSettings>({ ...props.s });
-	const [errors, setErrors] = createStore({
-		urlPatterns: "" as string,
-	});
+const cloneRule = (rule: WebsiteRuleSettings): WebsiteRuleSettings => {
+	const raw = snapshot(rule);
+	return {
+		...raw,
+		urlPatterns: [...raw.urlPatterns],
+		translationStyle: raw.translationStyle
+			? { ...raw.translationStyle }
+			: undefined,
+	};
+};
 
-	createEffect(
-		on(
-			() => trackStore(local),
-			(val) => {
-				props.onChange?.(unwrap(val));
-			},
-			{ defer: true },
-		),
-	);
+const GLOBAL_DEFAULT_SENTINEL = "default";
+
+const toTriState = (val: boolean | undefined): "default" | "true" | "false" =>
+	val === undefined ? "default" : val ? "true" : "false";
+
+const fromTriState = (val: string): boolean | undefined =>
+	val === "default" ? undefined : val === "true";
+
+export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
+	const { settings } = useSettings();
+	const [patternInput, setPatternInput] = createSignal("");
+	const [patternError, setPatternError] = createSignal("");
+
+	const commit = (mutator: (draft: WebsiteRuleSettings) => void) => {
+		const next = cloneRule(props.s);
+		mutator(next);
+		props.onSave(next);
+	};
 
 	const modelOptions = createMemo<SelectOption[]>(() => {
-		const options: SelectOption[] = [
-			{ value: "default", label: t("common.globalDefault") },
-		];
-
 		const llmServices = selectServicesByType(settings.services, "llm");
 		const traditionalServices = selectServicesByType(
 			settings.services,
 			"traditional",
 		);
-
-		for (const [uuid, service] of Object.entries(llmServices)) {
-			options.push({
-				value: uuid,
+		return [
+			{ value: GLOBAL_DEFAULT_SENTINEL, label: t("common.globalDefault") },
+			...Object.entries(llmServices).map(([id, service]) => ({
+				value: id,
+				label: `${service.name} (LLM)`,
+			})),
+			...Object.entries(traditionalServices).map(([id, service]) => ({
+				value: id,
 				label: service.name,
-				disabled: false,
-			});
-		}
-
-		for (const [uuid, service] of Object.entries(traditionalServices)) {
-			options.push({
-				value: uuid,
-				label: service.name,
-				disabled: false,
-			});
-		}
-
-		return options;
+			})),
+		];
 	});
 
-	const sourceLanguageOptions = createMemo<SelectOption[]>(() => [
-		{ value: "default", label: t("common.globalDefault") },
-		{ value: "", label: t("settings.translation.autoDetect") },
+	const sourceLangOptions = createMemo<SelectOption[]>(() => [
+		{ value: GLOBAL_DEFAULT_SENTINEL, label: t("common.globalDefault") },
+		{ value: "auto", label: t("settings.translation.autoDetect") },
 		...SUPPORTED_LANGUAGES.map((lang) => ({
 			value: lang.code,
 			label: `${lang.nativeName} (${lang.name})`,
 		})),
 	]);
 
-	const targetLanguageOptions = createMemo<SelectOption[]>(() => [
-		{ value: "default", label: t("common.globalDefault") },
+	const targetLangOptions = createMemo<SelectOption[]>(() => [
+		{ value: GLOBAL_DEFAULT_SENTINEL, label: t("common.globalDefault") },
 		...SUPPORTED_LANGUAGES.map((lang) => ({
 			value: lang.code,
 			label: `${lang.nativeName} (${lang.name})`,
 		})),
 	]);
 
-	const handleAddPattern = (e: SubmitEvent) => {
-		e.preventDefault();
-		e.stopPropagation();
-		const formData = new FormData(e.currentTarget as HTMLFormElement);
-		const pattern = (formData.get("pattern") as string).trim();
-
+	const handleAddPattern = () => {
+		const pattern = patternInput().trim();
 		if (!pattern) {
-			setErrors("urlPatterns", t("websiteRule.errorPatternRequired"));
+			setPatternError(t("websiteRule.errorPatternRequired"));
 			return;
 		}
-
-		if (local.urlPatterns.includes(pattern)) {
-			setErrors("urlPatterns", t("websiteRule.errorPatternExists"));
+		if (props.s.urlPatterns.includes(pattern)) {
+			setPatternError(t("websiteRule.errorPatternExists"));
 			return;
 		}
-
-		setLocal("urlPatterns", [...local.urlPatterns, pattern.trim()]);
-		setErrors("urlPatterns", "");
-
-		// Clear the input after adding
-		(e.currentTarget as HTMLFormElement).reset();
-	};
-
-	const handleRemovePattern = (index: number) => {
-		setLocal(
-			"urlPatterns",
-			local.urlPatterns.filter((_, i) => i !== index),
-		);
-	};
-
-	const handleClearAllPatterns = () => {
-		setLocal("urlPatterns", []);
+		commit((draft) => {
+			draft.urlPatterns.push(pattern);
+		});
+		setPatternInput("");
+		setPatternError("");
 	};
 
 	return (
-		<div class="flex flex-col gap-4 w-full wrap-anywhere">
-			{/* URL Patterns Section */}
-			<div class="card bg-base-200">
-				<div class="card-body gap-4">
-					<h3 class="card-title text-lg">{t("websiteRule.urlPatterns")}</h3>
-					<p class="text-sm opacity-70">{t("websiteRule.urlPatternsDesc")}</p>
+		<div class="pt-stack pt-stack--lg">
+			<div class="pt-stack">
+				<div>
+					<h3 class="pt-card__title">{t("websiteRule.urlPatterns")}</h3>
+					<p class="pt-text-sm pt-secondary">
+						{t("websiteRule.urlPatternsDesc")}
+					</p>
+				</div>
 
-					{/* Pattern Input */}
-					<form class="flex gap-2" onSubmit={handleAddPattern}>
+				<div class="pt-inline-row">
+					<div class="pt-inline-row__grow">
 						<Input
-							name="pattern"
-							class="flex-1"
+							size="sm"
+							value={patternInput()}
+							error={Boolean(patternError())}
 							placeholder={t("websiteRule.patternPlaceholder")}
-							error={!!errors.urlPatterns}
+							aria-label={t("websiteRule.urlPatterns")}
+							onInput={(e) => {
+								setPatternInput(e.currentTarget.value);
+								if (patternError()) setPatternError("");
+							}}
+							onKeyDown={(e) => {
+								if (e.key === "Enter") {
+									e.preventDefault();
+									handleAddPattern();
+								}
+							}}
 						/>
-						<Button variant="primary" type="submit">
-							<Plus size={16} />
-							{t("common.add")}
-						</Button>
-					</form>
+					</div>
+					<Button variant="primary" size="sm" onClick={handleAddPattern}>
+						<Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+						<span>{t("common.add")}</span>
+					</Button>
+				</div>
 
-					<Show when={errors.urlPatterns}>
-						<p class="text-error text-sm">{errors.urlPatterns}</p>
-					</Show>
+				<Show when={patternError()}>
+					<p class="pt-field__error" role="alert">
+						{patternError()}
+					</p>
+				</Show>
 
-					{/* Pattern List */}
-					<Show
-						when={local.urlPatterns.length > 0}
-						fallback={
-							<div class="text-center py-4 opacity-50">
-								{t("websiteRule.noPatterns")}
-							</div>
-						}
-					>
-						<div class="flex flex-col gap-2">
-							<div class="flex justify-between items-center mb-2">
-								<span class="text-sm opacity-70">
-									{local.urlPatterns.length} {t("websiteRule.patternsCount")}
-								</span>
+				<Show
+					when={props.s.urlPatterns.length > 0}
+					fallback={
+						<p class="pt-text-sm pt-muted">{t("websiteRule.noPatterns")}</p>
+					}
+				>
+					<div class="pt-stack pt-stack--sm">
+						<div class="pt-between">
+							<span class="pt-text-xs pt-muted">
+								{props.s.urlPatterns.length} {t("websiteRule.patternsCount")}
+							</span>
+							<Show when={props.s.urlPatterns.length > 1}>
 								<Button
 									size="xs"
-									variant="ghost"
-									onClick={handleClearAllPatterns}
+									variant="danger"
+									onClick={() =>
+										commit((draft) => {
+											draft.urlPatterns = [];
+										})
+									}
 								>
-									<Trash2 size={14} />
-									{t("websiteRule.deleteAllPatterns")}
+									<Trash2 size={12} strokeWidth={1.75} aria-hidden="true" />
+									<span>{t("websiteRule.deleteAllPatterns")}</span>
 								</Button>
-							</div>
-							<For each={local.urlPatterns}>
-								{(pattern, index) => (
-									<div class="flex items-center gap-2 p-2 bg-base-300 rounded">
-										<code class="flex-1 text-sm">{pattern}</code>
+							</Show>
+						</div>
+
+						<div class="pt-pattern-list">
+							<For each={props.s.urlPatterns} keyed={false}>
+								{(pattern, idx) => (
+									<div class="pt-pattern-item">
+										<span class="pt-truncate">{pattern()}</span>
 										<Button
 											size="xs"
 											variant="ghost"
-											onClick={() => handleRemovePattern(index())}
+											iconOnly
+											aria-label={`${t("common.delete")}: ${pattern()}`}
+											onClick={() =>
+												commit((draft) => {
+													draft.urlPatterns.splice(idx, 1);
+												})
+											}
 										>
-											<Trash2 size={14} />
+											<Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
 										</Button>
 									</div>
 								)}
 							</For>
 						</div>
-					</Show>
-
-					{/* Pattern Help */}
-					<div class="alert alert-info">
-						<div class="text-xs">
-							<p class="font-bold mb-1">{t("websiteRule.patternExamples")}</p>
-							<ul class="list-disc list-inside space-y-1">
-								<li>
-									<code>example.com</code> - {t("websiteRule.patternExact")}
-								</li>
-								<li>
-									<code>*.example.com</code> -{" "}
-									{t("websiteRule.patternSubdomains")}
-								</li>
-								<li>
-									<code>*.github.com</code> - {t("websiteRule.patternExample")}
-								</li>
-							</ul>
-						</div>
 					</div>
+				</Show>
+
+				<div class="pt-stack pt-stack--xs pt-text-xs pt-muted">
+					<strong>{t("websiteRule.patternExamples")}</strong>
+					<span>
+						<code>example.com</code> — {t("websiteRule.patternExact")}
+					</span>
+					<span>
+						<code>*.example.com</code> — {t("websiteRule.patternSubdomains")}
+					</span>
+					<span>
+						<code>*.github.com</code> — {t("websiteRule.patternExample")}
+					</span>
 				</div>
 			</div>
 
-			{/* Translation Settings Section */}
-			<div class="card bg-base-200">
-				<div class="card-body gap-4">
-					<h3 class="card-title text-lg">
-						{t("websiteRule.translationSettings")}
-					</h3>
-
-					{/* Enable Translation */}
+			<div class="pt-stack">
+				<h3 class="pt-card__title">{t("websiteRule.translationSettings")}</h3>
+				<FormGrid cols={2}>
 					<FormField
+						isGroup
 						label={t("websiteRule.enableTranslation")}
 						helperText={t("websiteRule.enableTranslationDesc")}
 					>
-						<ButtonGroup
-							options={[
-								{ value: "default", label: t("common.globalDefault") },
-								{ value: "true", label: t("common.yes") },
-								{ value: "false", label: t("common.no") },
-							]}
-							value={
-								local.enableTranslation === undefined
-									? "default"
-									: local.enableTranslation
-										? "true"
-										: "false"
-							}
-							onChange={(value) => {
-								if (value === "default") {
-									setLocal("enableTranslation", undefined);
-								} else if (value === "true") {
-									setLocal("enableTranslation", true);
-								} else {
-									setLocal("enableTranslation", false);
+						{(ctx) => (
+							<SegmentedControl
+								size="sm"
+								full
+								aria-labelledby={ctx.id}
+								value={toTriState(props.s.enableTranslation)}
+								onChange={(val) =>
+									commit((draft) => {
+										draft.enableTranslation = fromTriState(val);
+									})
 								}
-							}}
-						/>
+								options={[
+									{ value: "default", label: t("common.globalDefault") },
+									{ value: "true", label: t("common.yes") },
+									{ value: "false", label: t("common.no") },
+								]}
+							/>
+						)}
 					</FormField>
+
 					<FormField
+						isGroup
 						label={t("websiteRule.translationMode")}
 						helperText={t("websiteRule.translationModeDesc")}
 					>
-						<ButtonGroup
-							options={[
-								{ value: "default", label: t("common.globalDefault") },
-								{ value: "parallel", label: t("websiteRule.modeParallel") },
-								{ value: "replace", label: t("websiteRule.modeReplace") },
-							]}
-							value={
-								local.translateMode === undefined
-									? "default"
-									: local.translateMode
-							}
-							onChange={(value) => {
-								if (value === "default") {
-									setLocal("translateMode", undefined);
-								} else {
-									setLocal("translateMode", value as "parallel" | "replace");
+						{(ctx) => (
+							<SegmentedControl
+								size="sm"
+								full
+								aria-labelledby={ctx.id}
+								value={props.s.translateMode ?? GLOBAL_DEFAULT_SENTINEL}
+								onChange={(val) =>
+									commit((draft) => {
+										draft.translateMode =
+											val === GLOBAL_DEFAULT_SENTINEL
+												? undefined
+												: (val as "parallel" | "replace");
+									})
 								}
-							}}
-						/>
-					</FormField>
-					<FormField label={t("settings.translation.styleTitle")}>
-						<div class="flex flex-col gap-1">
-							<TranslationStyleControls
-								allowUnset
-								value={local.translationStyle}
-								onChange={(style) =>
-									setLocal("translationStyle", reconcile(style))
-								}
+								options={[
+									{ value: "default", label: t("common.globalDefault") },
+									{ value: "parallel", label: t("websiteRule.modeParallel") },
+									{ value: "replace", label: t("websiteRule.modeReplace") },
+								]}
 							/>
-							<span class="text-[0.65rem] text-base-content/60">
-								{t("settings.translation.styleBackgroundDesc")}
-							</span>
-						</div>
+						)}
 					</FormField>
 
-					{/* Source Language */}
-					<FormField label={t("settings.translation.sourceLanguage")}>
-						<Select
-							value={local.sourceLang || ""}
-							onChange={(e) => {
-								const value = e.currentTarget.value;
-								setLocal("sourceLang", value || undefined);
-							}}
-							options={sourceLanguageOptions()}
-						/>
-					</FormField>
+					<OptionSelect
+						label={t("settings.translation.sourceLanguage")}
+						options={sourceLangOptions()}
+						value={props.s.sourceLang ?? GLOBAL_DEFAULT_SENTINEL}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commit((draft) => {
+								draft.sourceLang =
+									val === GLOBAL_DEFAULT_SENTINEL ? undefined : val;
+							});
+						}}
+					/>
 
-					{/* Target Language */}
-					<FormField label={t("settings.translation.targetLanguage")}>
-						<Select
-							value={local.targetLang || ""}
-							onChange={(e) => {
-								const value = e.currentTarget.value;
-								setLocal("targetLang", value || undefined);
-							}}
-							options={targetLanguageOptions()}
-						/>
-					</FormField>
+					<OptionSelect
+						label={t("settings.translation.targetLanguage")}
+						options={targetLangOptions()}
+						value={props.s.targetLang ?? GLOBAL_DEFAULT_SENTINEL}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commit((draft) => {
+								draft.targetLang =
+									val === GLOBAL_DEFAULT_SENTINEL ? undefined : val;
+							});
+						}}
+					/>
 
-					{/* In-text Translation Model */}
-					<FormField label={t("settings.translation.inTextTranslateModel")}>
-						<Select
-							value={local.inTextTranslateModel || "default"}
-							onChange={(e) => {
-								const value = e.currentTarget.value;
-								if (value === "default") {
-									setLocal("inTextTranslateModel", undefined);
-								} else {
-									setLocal("inTextTranslateModel", value);
-								}
-							}}
-							options={modelOptions()}
+					<OptionSelect
+						label={t("settings.translation.inTextTranslateModel")}
+						options={modelOptions()}
+						value={props.s.inTextTranslateModel ?? GLOBAL_DEFAULT_SENTINEL}
+						onChange={(e) => {
+							const val = e.currentTarget.value;
+							commit((draft) => {
+								draft.inTextTranslateModel =
+									val === GLOBAL_DEFAULT_SENTINEL ? undefined : val;
+							});
+						}}
+					/>
+
+					<FormField
+						isGroup
+						label={t("settings.translation.styleTitle")}
+						helperText={t("settings.translation.styleBackgroundDesc")}
+					>
+						<TranslationStyleControls
+							allowUnset
+							value={props.s.translationStyle}
+							onChange={(style) =>
+								commit((draft) => {
+									draft.translationStyle = style;
+								})
+							}
 						/>
 					</FormField>
-				</div>
+				</FormGrid>
 			</div>
 
-			{/* Advanced Settings Section */}
-			<div class="card bg-base-200">
-				<div class="card-body gap-4">
-					<h3 class="card-title text-lg">
-						{t("websiteRule.advancedSettings")}
-					</h3>
-
-					{/* Floating Ball */}
+			<div class="pt-stack">
+				<h3 class="pt-card__title">{t("websiteRule.advancedSettings")}</h3>
+				<FormGrid cols={3}>
 					<FormField
+						isGroup
 						label={t("settings.basic.floatingBallEnabled")}
 						helperText={t("websiteRule.floatingBallToggleDesc")}
 					>
-						<ButtonGroup
-							options={[
-								{ value: "default", label: t("common.globalDefault") },
-								{ value: "true", label: t("common.yes") },
-								{ value: "false", label: t("common.no") },
-							]}
-							value={
-								local.floatingBallEnabled === undefined
-									? "default"
-									: local.floatingBallEnabled
-										? "true"
-										: "false"
-							}
-							onChange={(value) => {
-								if (value === "default") {
-									setLocal("floatingBallEnabled", undefined);
-								} else if (value === "true") {
-									setLocal("floatingBallEnabled", true);
-								} else {
-									setLocal("floatingBallEnabled", false);
+						{(ctx) => (
+							<SegmentedControl
+								size="sm"
+								full
+								aria-labelledby={ctx.id}
+								value={toTriState(props.s.floatingBallEnabled)}
+								onChange={(val) =>
+									commit((draft) => {
+										draft.floatingBallEnabled = fromTriState(val);
+									})
 								}
-							}}
-						/>
+								options={[
+									{ value: "default", label: t("common.globalDefault") },
+									{ value: "true", label: t("common.yes") },
+									{ value: "false", label: t("common.no") },
+								]}
+							/>
+						)}
 					</FormField>
 
-					{/* Translate Full Page */}
 					<FormField
+						isGroup
 						label={t("settings.translation.translateFullPage")}
 						helperText={t("settings.translation.translateFullPageDesc")}
 					>
-						<ButtonGroup
-							options={[
-								{ value: "default", label: t("common.globalDefault") },
-								{ value: "true", label: t("settings.translation.fullPage") },
-								{ value: "false", label: t("settings.translation.visible") },
-							]}
-							value={
-								local.translateFullPage === undefined
-									? "default"
-									: local.translateFullPage
-										? "true"
-										: "false"
-							}
-							onChange={(value) => {
-								if (value === "default") {
-									setLocal("translateFullPage", undefined);
-								} else if (value === "true") {
-									setLocal("translateFullPage", true);
-								} else {
-									setLocal("translateFullPage", false);
+						{(ctx) => (
+							<SegmentedControl
+								size="sm"
+								full
+								aria-labelledby={ctx.id}
+								value={toTriState(props.s.translateFullPage)}
+								onChange={(val) =>
+									commit((draft) => {
+										draft.translateFullPage = fromTriState(val);
+									})
 								}
-							}}
-						/>
+								options={[
+									{ value: "default", label: t("common.globalDefault") },
+									{ value: "true", label: t("settings.translation.fullPage") },
+									{ value: "false", label: t("settings.translation.visible") },
+								]}
+							/>
+						)}
 					</FormField>
 
-					{/* Filter Interactive */}
 					<FormField
+						isGroup
 						label={t("settings.translation.filterInteractive")}
 						helperText={t("settings.translation.filterInteractiveDesc")}
 					>
-						<ButtonGroup
-							options={[
-								{ value: "default", label: t("common.globalDefault") },
-								{ value: "true", label: t("common.yes") },
-								{ value: "false", label: t("common.no") },
-							]}
-							value={
-								local.filterInteractive === undefined
-									? "default"
-									: local.filterInteractive
-										? "true"
-										: "false"
-							}
-							onChange={(value) => {
-								if (value === "default") {
-									setLocal("filterInteractive", undefined);
-								} else if (value === "true") {
-									setLocal("filterInteractive", true);
-								} else {
-									setLocal("filterInteractive", false);
+						{(ctx) => (
+							<SegmentedControl
+								size="sm"
+								full
+								aria-labelledby={ctx.id}
+								value={toTriState(props.s.filterInteractive)}
+								onChange={(val) =>
+									commit((draft) => {
+										draft.filterInteractive = fromTriState(val);
+									})
 								}
-							}}
-						/>
+								options={[
+									{ value: "default", label: t("common.globalDefault") },
+									{ value: "true", label: t("common.yes") },
+									{ value: "false", label: t("common.no") },
+								]}
+							/>
+						)}
 					</FormField>
-				</div>
+				</FormGrid>
 			</div>
 		</div>
 	);

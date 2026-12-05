@@ -1,6 +1,0 @@
-@import "tailwindcss";
-@plugin "daisyui" {
-	themes:
-		cmyk --default,
-		forest --prefersdark;
-}

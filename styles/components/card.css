@@ -1,0 +1,108 @@
+@layer components {
+	.pt-card {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		background-color: var(--pt-bg-surface);
+		border: 1px solid var(--pt-border);
+		border-radius: var(--pt-radius-md);
+		box-shadow: var(--pt-shadow-xs);
+		transition:
+			border-color var(--pt-duration-fast) var(--pt-ease-out),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+	}
+
+	.pt-card--interactive:hover {
+		border-color: var(--pt-border-strong);
+		box-shadow: var(--pt-shadow-sm);
+	}
+
+	.pt-card--subtle {
+		background-color: var(--pt-bg-subtle);
+		box-shadow: none;
+	}
+
+	.pt-card__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--pt-space-3);
+		padding: var(--pt-space-4) var(--pt-space-5);
+		border-bottom: 1px solid var(--pt-border-subtle);
+	}
+
+	.pt-card__title {
+		display: flex;
+		align-items: center;
+		gap: var(--pt-space-2);
+		font-size: var(--pt-text-md);
+		font-weight: 600;
+		color: var(--pt-ink);
+		line-height: var(--pt-leading-tight);
+	}
+
+	.pt-card__body {
+		padding: var(--pt-space-5);
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-4);
+		min-width: 0;
+	}
+
+	.pt-card--compact .pt-card__header {
+		padding: var(--pt-space-3) var(--pt-space-4);
+	}
+
+	.pt-card--compact .pt-card__body {
+		padding: var(--pt-space-3) var(--pt-space-4);
+		gap: var(--pt-space-3);
+	}
+
+	.pt-card__footer {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--pt-space-2);
+		padding: var(--pt-space-3) var(--pt-space-5);
+		border-top: 1px solid var(--pt-border-subtle);
+	}
+
+	.pt-divider {
+		height: 1px;
+		width: 100%;
+		background-color: var(--pt-border-subtle);
+		border: 0;
+		margin: 0;
+	}
+
+	.pt-empty-state {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		gap: var(--pt-space-2);
+		padding: var(--pt-space-8) var(--pt-space-6);
+		border: 1px dashed var(--pt-border-strong);
+		border-radius: var(--pt-radius-md);
+		background-color: var(--pt-bg-subtle);
+		color: var(--pt-ink-secondary);
+	}
+
+	.pt-empty-state__icon {
+		color: var(--pt-ink-muted);
+		margin-bottom: var(--pt-space-1);
+	}
+
+	.pt-empty-state__title {
+		font-size: var(--pt-text-md);
+		font-weight: 600;
+		color: var(--pt-ink);
+	}
+
+	.pt-empty-state__desc {
+		font-size: var(--pt-text-sm);
+		color: var(--pt-ink-secondary);
+		max-width: 420px;
+	}
+}

@@ -99,22 +99,129 @@ describe("migrateSettings", () => {
 	});
 
 	test("an already-current blob passes through untouched", () => {
+		const current = {
+			__v: SETTINGS_VERSION,
+			general: {
+				enabled: true,
+				theme: "dark" as const,
+				progressIndicationEnabled: true,
+				translationStyle: { bold: true, italic: false, underline: false },
+			},
+			translate: {
+				sourceLang: "auto",
+				targetLang: "ja",
+				filterInteractive: true,
+				translationMode: "parallel" as const,
+				translateFullPage: false,
+				inputTranslateLang: "en",
+			},
+			interactions: {
+				floatingBallEnabled: true,
+				floatingBallPosition: { side: "right" as const, top: 20 },
+				selectionPopupEnabled: true,
+				autoPin: false,
+				selectionTranslateEnabled: true,
+				selectionTranslateModifier: "Alt" as const,
+				inputTranslateEnabled: true,
+				keyboardShortcutEnabled: true,
+				keyboardShortcut: "Alt+T",
+			},
+			services: {},
+			queue: queue(),
+			websiteRules: [],
+		};
+		const result = migrateSettings(current);
+		expect(result.__v).toBe(SETTINGS_VERSION);
+		expect(result).not.toHaveProperty("basic");
+		expect(result.general).toMatchObject({ theme: "dark" });
+		expect(result.interactions).not.toHaveProperty(
+			"inTextTranslateIconEnabled",
+		);
+	});
+
+	test("drops legacy inTextTranslateIconEnabled from pre-release v6 interactions", () => {
+		const result = migrateSettings({
+			__v: 6,
+			general: {
+				enabled: true,
+				theme: "system" as const,
+				progressIndicationEnabled: true,
+				translationStyle: { bold: false, italic: false, underline: false },
+			},
+			translate: {
+				sourceLang: "auto",
+				targetLang: "ja",
+				filterInteractive: true,
+				translationMode: "parallel" as const,
+				translateFullPage: false,
+				inputTranslateLang: "en",
+			},
+			interactions: {
+				floatingBallEnabled: true,
+				floatingBallPosition: { side: "right" as const, top: 20 },
+				selectionPopupEnabled: true,
+				autoPin: false,
+				selectionTranslateEnabled: true,
+				selectionTranslateModifier: "Alt" as const,
+				inTextTranslateIconEnabled: false,
+				inputTranslateEnabled: true,
+				keyboardShortcutEnabled: true,
+				keyboardShortcut: "Alt+T",
+			},
+			services: {},
+			queue: queue(),
+			websiteRules: [],
+		});
+		expect(result.__v).toBe(SETTINGS_VERSION);
+		expect(result.interactions).not.toHaveProperty(
+			"inTextTranslateIconEnabled",
+		);
+	});
+
+	test("v5 upgrades to v6 by splitting basic and dropping inTextTranslateIconEnabled", () => {
 		const {
 			prompts: _droppedPrompts,
 			debug: _droppedDebug,
-			...current
+			...v5
 		} = v3Settings();
-		const result = migrateSettings({ ...current, __v: SETTINGS_VERSION });
+		const result = migrateSettings({
+			...v5,
+			__v: 5,
+			basic: {
+				...basic(),
+				enabled: false,
+				theme: "dark",
+				autoPin: true,
+				translationStyle: { bold: true, italic: false, underline: false },
+			},
+			translate: {
+				...translate(),
+				inTextTranslateIconEnabled: false,
+			},
+		});
 		expect(result.__v).toBe(SETTINGS_VERSION);
-		expect(result).not.toHaveProperty("prompts");
-		expect(result).not.toHaveProperty("debug");
+		expect(result).not.toHaveProperty("basic");
+		expect(result.general).toMatchObject({
+			enabled: false,
+			theme: "dark",
+			translationStyle: { bold: true, italic: false, underline: false },
+		});
+		expect(result.interactions).toMatchObject({
+			autoPin: true,
+			keyboardShortcut: "Alt+T",
+		});
+		expect(result.interactions).not.toHaveProperty(
+			"inTextTranslateIconEnabled",
+		);
+		expect(result.translate).not.toHaveProperty("inTextTranslateIconEnabled");
 	});
 
-	test("v4 upgrades to v5 and drops debug", () => {
+	test("v4 upgrades to current version and drops debug", () => {
 		const { prompts: _droppedPrompts, ...v4 } = v3Settings();
 		const result = migrateSettings({ ...v4, __v: 4 });
 		expect(result.__v).toBe(SETTINGS_VERSION);
 		expect(result).not.toHaveProperty("debug");
+		expect(result).not.toHaveProperty("basic");
 	});
 
 	test("the full v0 chain completes without prompts", () => {

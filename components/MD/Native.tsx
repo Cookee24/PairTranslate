@@ -1,139 +1,197 @@
+import type { JSX } from "@solidjs/web";
 import katex from "katex";
-import {
-	createEffect,
-	type JSX,
-	onCleanup,
-	onMount,
-	splitProps,
-} from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { animateEnter } from "~/hooks/animation";
-import { cn } from "~/utils/cn";
+import { createEffect, omit } from "solid-js";
 
-const styles: Record<string, string> = {
-	// Headings: Hierarchical size/weight/italic for sections
-	h1: "text-2xl font-bold mb-2 mt-0 text-base-content font-serif",
-	h2: "text-xl font-bold mb-1 mt-2 text-base-content/95 font-serif",
-	h3: "text-lg font-bold mb-1 mt-2 text-base-content/90 font-serif",
-	h4: "text-[0.9375rem] font-bold mb-1 mt-1 text-base-content/85 font-serif",
-	h5: "text-[0.9375rem] font-bold italic mb-1 mt-1 text-base-content/80 font-serif",
-	h6: "text-sm font-bold italic mb-1 mt-1 text-base-content/75 font-serif",
+export type MdTag =
+	| "h1"
+	| "h2"
+	| "h3"
+	| "h4"
+	| "h5"
+	| "h6"
+	| "a"
+	| "blockquote"
+	| "br"
+	| "code"
+	| "del"
+	| "em"
+	| "hr"
+	| "img"
+	| "li"
+	| "ol"
+	| "p"
+	| "pre"
+	| "strong"
+	| "table"
+	| "td"
+	| "tr"
+	| "ul"
+	| "span";
 
-	// Links: Subtle (no bright blue) + underline on hover
-	a: "text-primary hover:underline",
-
-	// Blockquote: Academic citation style (left border + italic)
-	blockquote:
-		"border-l-4 border-base-300 pl-4 italic text-base-content/80 my-1 font-serif",
-
-	br: "", // No styles needed for line breaks
-
-	// Code: Monospace + light background (standard for snippets)
-	code: "text-xs bg-base-100 px-1 py-0.5 rounded-field font-mono",
-	pre: "bg-base-100 p-3 overflow-x-auto text-xs font-mono",
-
-	// Inline text styles
-	del: "line-through text-base-content/60",
-	em: "italic",
-	strong: "font-bold",
-
-	// Divider: Subtle gray + spacing
-	hr: "border-base-300 my-2",
-
-	// Images: Responsive + centered (academic layout)
-	img: "max-w-full h-auto mx-auto my-2 rounded-box",
-
-	// Lists: Indented + consistent spacing
-	li: "mb-1 text-[0.9375rem] leading-relaxed text-base-content/80",
-	ol: "list-decimal pl-6 font-serif",
-	ul: "list-disc pl-6 font-serif",
-
-	// Paragraph: Slightly smaller + readable line height
-	p: "mb-1 text-[0.9375rem] leading-relaxed font-serif text-base-content/80",
-
-	// Tables: Clean borders + zebra striping (readability)
-	table: "w-full border-collapse my-1 font-serif",
-	td: "border border-base-300 px-3 py-2 text-[0.9375rem] leading-relaxed text-base-content/80",
-	tr: "even:bg-base-100",
-
-	span: "",
+const STYLED_CLASS_MAP: Partial<Record<MdTag, string>> = {
+	h1: "pt-prose__h1",
+	h2: "pt-prose__h2",
+	h3: "pt-prose__h3",
+	h4: "pt-prose__h4",
+	h5: "pt-prose__h5",
+	h6: "pt-prose__h6",
+	a: "pt-prose__a",
+	blockquote: "pt-prose__blockquote",
+	code: "pt-prose__code",
+	del: "pt-prose__del",
+	hr: "pt-prose__hr",
+	img: "pt-prose__img",
+	li: "pt-prose__li",
+	ol: "pt-prose__ol",
+	p: "pt-prose__p",
+	pre: "pt-prose__pre",
+	table: "pt-prose__table",
+	td: "pt-prose__td",
+	tr: "pt-prose__tr",
+	ul: "pt-prose__ul",
 };
 
-const createComponent = (
-	tag: keyof JSX.IntrinsicElements,
-	anim?: boolean,
-	styled?: boolean,
-) => {
-	return (props: JSX.IntrinsicElements[typeof tag]) => {
-		const [local, rest] = splitProps(props, ["class", "ref"]);
-		const defaultClass = styled ? styles[tag] : "";
-		anim && onMount(() => local.ref && animateEnter(local.ref as HTMLElement));
-		return (
-			// @ts-ignore - Dynamic does accept intrinsic elements
-			<Dynamic
-				component={tag}
-				class={cn(defaultClass, local.class) || undefined}
-				ref={local.ref}
-				{...rest}
-			/>
-		);
-	};
-};
+const MathNode = (props: { value: string; displayMode: boolean }) => {
+	let containerEl: HTMLElement | undefined;
 
-const math = () => (props: { content?: string; center?: boolean }) => {
-	let ref: HTMLElement | undefined;
-
-	onMount(() => {
-		if (!ref) return;
-
-		createEffect(() => {
-			if (props.content) {
-				katex.render(props.content, ref, {
+	createEffect(
+		() => [props.value, props.displayMode] as const,
+		([latex, displayMode]) => {
+			if (!containerEl) return;
+			try {
+				katex.render(latex, containerEl, {
+					displayMode,
 					throwOnError: false,
-					strict: false,
-					displayMode: props.center,
 				});
-				onCleanup(() => {
-					ref.textContent = "";
-				});
+			} catch {
+				containerEl.textContent = latex;
 			}
-		});
-	});
+		},
+	);
 
 	return (
 		<span
-			ref={ref}
-			style={{ display: props.center ? "block" : "inline" }}
-		></span>
+			ref={(el) => (containerEl = el)}
+			class={
+				props.displayMode ? "pt-prose__math-block" : "pt-prose__math-inline"
+			}
+		/>
 	);
 };
 
-export default (anim?: boolean, styled?: boolean) => {
-	return {
-		h1: createComponent("h1", anim, styled),
-		h2: createComponent("h2", anim, styled),
-		h3: createComponent("h3", anim, styled),
-		h4: createComponent("h4", anim, styled),
-		h5: createComponent("h5", anim, styled),
-		h6: createComponent("h6", anim, styled),
-		a: createComponent("a", anim, styled),
-		blockquote: createComponent("blockquote", anim, styled),
-		br: createComponent("br", anim, styled),
-		code: createComponent("code", anim, styled),
-		del: createComponent("del", anim, styled),
-		em: createComponent("em", anim, styled),
-		hr: createComponent("hr", anim, styled),
-		img: createComponent("img", anim, styled),
-		li: createComponent("li", anim, styled),
-		ol: createComponent("ol", anim, styled),
-		p: createComponent("p", anim, styled),
-		pre: createComponent("pre", anim, styled),
-		strong: createComponent("strong", anim, styled),
-		table: createComponent("table", anim, styled),
-		td: createComponent("td", anim, styled),
-		tr: createComponent("tr", anim, styled),
-		ul: createComponent("ul", anim, styled),
-		span: createComponent("span", anim, styled),
-		math: math(),
+function createElementWrapper<T extends keyof JSX.IntrinsicElements & MdTag>(
+	tag: T,
+	styled: boolean,
+) {
+	const styledClass = styled ? STYLED_CLASS_MAP[tag] : undefined;
+
+	return (props: JSX.IntrinsicElements[T]) => {
+		const rest = omit(props as Record<string, unknown>, "class");
+		// Dynamically build native tag cleanly via JSX intrinsic switch helper
+		const className = () => {
+			const incoming = (props as { class?: string }).class;
+			if (styledClass && incoming) return `${styledClass} ${incoming}`;
+			return styledClass || incoming;
+		};
+
+		switch (tag) {
+			case "h1":
+				return <h1 {...rest} class={className()} />;
+			case "h2":
+				return <h2 {...rest} class={className()} />;
+			case "h3":
+				return <h3 {...rest} class={className()} />;
+			case "h4":
+				return <h4 {...rest} class={className()} />;
+			case "h5":
+				return <h5 {...rest} class={className()} />;
+			case "h6":
+				return <h6 {...rest} class={className()} />;
+			case "a":
+				return (
+					<a
+						{...rest}
+						class={className()}
+						target="_blank"
+						rel="noopener noreferrer"
+					/>
+				);
+			case "blockquote":
+				return <blockquote {...rest} class={className()} />;
+			case "br":
+				return <br {...rest} class={className()} />;
+			case "code":
+				return <code {...rest} class={className()} />;
+			case "del":
+				return <del {...rest} class={className()} />;
+			case "em":
+				return <em {...rest} class={className()} />;
+			case "hr":
+				return <hr {...rest} class={className()} />;
+			case "img":
+				return (
+					<img
+						{...rest}
+						alt={(props as { alt?: string }).alt ?? ""}
+						class={className()}
+					/>
+				);
+			case "li":
+				return <li {...rest} class={className()} />;
+			case "ol":
+				return <ol {...rest} class={className()} />;
+			case "p":
+				return <p {...rest} class={className()} />;
+			case "pre":
+				return <pre {...rest} class={className()} />;
+			case "strong":
+				return <strong {...rest} class={className()} />;
+			case "table":
+				return <table {...rest} class={className()} />;
+			case "td":
+				return <td {...rest} class={className()} />;
+			case "tr":
+				return <tr {...rest} class={className()} />;
+			case "ul":
+				return <ul {...rest} class={className()} />;
+			default:
+				return <span {...rest} class={className()} />;
+		}
 	};
-};
+}
+
+export const createMdElements = (styled = false) => ({
+	h1: createElementWrapper("h1", styled),
+	h2: createElementWrapper("h2", styled),
+	h3: createElementWrapper("h3", styled),
+	h4: createElementWrapper("h4", styled),
+	h5: createElementWrapper("h5", styled),
+	h6: createElementWrapper("h6", styled),
+	a: createElementWrapper("a", styled),
+	blockquote: createElementWrapper("blockquote", styled),
+	br: createElementWrapper("br", styled),
+	code: createElementWrapper("code", styled),
+	del: createElementWrapper("del", styled),
+	em: createElementWrapper("em", styled),
+	hr: createElementWrapper("hr", styled),
+	img: createElementWrapper("img", styled),
+	li: createElementWrapper("li", styled),
+	ol: createElementWrapper("ol", styled),
+	p: createElementWrapper("p", styled),
+	pre: createElementWrapper("pre", styled),
+	strong: createElementWrapper("strong", styled),
+	table: createElementWrapper("table", styled),
+	td: createElementWrapper("td", styled),
+	tr: createElementWrapper("tr", styled),
+	ul: createElementWrapper("ul", styled),
+	span: createElementWrapper("span", styled),
+	math: (props: { value: string }) => (
+		<MathNode value={props.value} displayMode={true} />
+	),
+	inlineMath: (props: { value: string }) => (
+		<MathNode value={props.value} displayMode={false} />
+	),
+});
+
+export type MdElementMap = ReturnType<typeof createMdElements>;
+export default createMdElements;

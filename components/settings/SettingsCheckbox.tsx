@@ -1,26 +1,29 @@
-import { type Component, type JSX, splitProps } from "solid-js";
-import { Checkbox } from "~/components/Checkbox";
+import { omit, Show } from "solid-js";
+import { Checkbox, type CheckboxProps } from "~/components/Checkbox";
 
 export interface SettingsCheckboxProps
-	extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "size"> {
-	label?: string;
+	extends Omit<CheckboxProps, "label" | "hint"> {
+	label: string;
 	helperText?: string;
 	error?: string;
 }
 
-export const SettingsCheckbox: Component<SettingsCheckboxProps> = (props) => {
-	const [local, checkboxProps] = splitProps(props, [
-		"label",
-		"helperText",
-		"error",
-	]);
+export const SettingsCheckbox = (props: SettingsCheckboxProps) => {
+	const checkboxProps = omit(props, "label", "helperText", "error", "class");
 
 	return (
-		<Checkbox
-			{...checkboxProps}
-			label={local.label}
-			helperText={local.error || local.helperText}
-			error={local.error ? Boolean(local.error) : undefined}
-		/>
+		<div class={["pt-stack pt-stack--xs", props.class]}>
+			<Checkbox
+				{...checkboxProps}
+				label={props.label}
+				hint={props.helperText}
+				aria-invalid={props.error ? "true" : undefined}
+			/>
+			<Show when={props.error}>
+				<p class="pt-field__error" role="alert">
+					{props.error}
+				</p>
+			</Show>
+		</div>
 	);
 };

@@ -10,22 +10,10 @@ import {
 
 test("settings schema accepts missing and configured thinkingBudget", () => {
 	const withoutThinkingBudget = SettingsSchema.safeParse({
-		__v: 3,
-		basic: {
+		__v: 6,
+		general: {
 			enabled: true,
 			theme: "system",
-			selectionPopupEnabled: true,
-			autoPin: false,
-			floatingBallEnabled: true,
-			floatingBallPosition: {
-				side: "right",
-				top: 20,
-			},
-			keyboardShortcutEnabled: true,
-			keyboardShortcut: "Alt+T",
-			selectionTranslateEnabled: true,
-			selectionTranslateModifier: "Alt",
-			inputTranslateEnabled: true,
 			progressIndicationEnabled: true,
 			translationStyle: {},
 		},
@@ -34,9 +22,22 @@ test("settings schema accepts missing and configured thinkingBudget", () => {
 			targetLang: "en",
 			filterInteractive: true,
 			translationMode: "parallel",
-			inTextTranslateIconEnabled: true,
 			translateFullPage: false,
 			inputTranslateLang: "en",
+		},
+		interactions: {
+			floatingBallEnabled: true,
+			floatingBallPosition: {
+				side: "right",
+				top: 20,
+			},
+			selectionPopupEnabled: true,
+			autoPin: false,
+			selectionTranslateEnabled: true,
+			selectionTranslateModifier: "Alt",
+			inputTranslateEnabled: true,
+			keyboardShortcutEnabled: true,
+			keyboardShortcut: "Alt+T",
 		},
 		services: {
 			"11111111-1111-4111-8111-111111111111": {

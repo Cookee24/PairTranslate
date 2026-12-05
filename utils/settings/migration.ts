@@ -1,6 +1,14 @@
-import type { ServicesSettings } from "./def";
+import type {
+	FloatingBallPosition,
+	QueueControlSettings,
+	ServicesSettings,
+	TranslationStyleSettings,
+	WebsiteRulesSettings,
+} from "./def";
 import { SettingsSchema } from "./def";
 import {
+	generateGeneralSettings,
+	generateInteractionsSettings,
 	generateQueueControlSettings,
 	generateTranslateSettings,
 } from "./default";
@@ -29,6 +37,26 @@ type LegacyServices = {
 	traditionalServices?: Record<string, LegacyTraditionalService>;
 };
 
+type LegacyBasicSettings = {
+	enabled?: boolean;
+	theme?: "light" | "dark" | "system";
+	selectionPopupEnabled?: boolean;
+	autoPin?: boolean;
+	floatingBallEnabled?: boolean;
+	floatingBallPosition?: FloatingBallPosition;
+	keyboardShortcutEnabled?: boolean;
+	keyboardShortcut?: string;
+	selectionTranslateEnabled?: boolean;
+	selectionTranslateModifier?: SettingsSchema["interactions"]["selectionTranslateModifier"];
+	inputTranslateEnabled?: boolean;
+	progressIndicationEnabled?: boolean;
+	translationStyle?: TranslationStyleSettings;
+};
+
+type LegacyTranslateV5Settings = SettingsSchema["translate"] & {
+	inTextTranslateIconEnabled?: boolean;
+};
+
 type LegacyTranslateSettings = {
 	sourceLang: string;
 	targetLang: string;
@@ -53,15 +81,23 @@ type LegacyTranslateSettings = {
 type WithLegacyPrompts = { prompts?: unknown };
 type WithLegacyDebug = { debug?: unknown };
 
-type SettingsV1 = SettingsSchema &
-	WithLegacyPrompts &
-	WithLegacyDebug & { __v: 1 };
+type SettingsV5 = {
+	__v: number;
+	basic: LegacyBasicSettings;
+	translate: LegacyTranslateV5Settings;
+	services: ServicesSettings;
+	queue: QueueControlSettings;
+	websiteRules: WebsiteRulesSettings;
+};
 
-type SettingsV3 = SettingsSchema & WithLegacyPrompts & WithLegacyDebug;
+type SettingsV1 = SettingsV5 & WithLegacyPrompts & WithLegacyDebug & { __v: 1 };
 
-type SettingsV4 = SettingsSchema & WithLegacyDebug;
+type SettingsV3 = SettingsV5 & WithLegacyPrompts & WithLegacyDebug;
 
-type LegacySettingsV0 = Omit<SettingsV1, "services"> & {
+type SettingsV4 = SettingsV5 & WithLegacyDebug;
+
+type LegacySettingsV0 = Omit<SettingsV1, "services" | "translate" | "basic"> & {
+	basic?: LegacyBasicSettings;
 	services?: LegacyServices;
 	translate?: LegacyTranslateSettings;
 	__v?: number;
@@ -101,6 +137,11 @@ export const migrateSettings = (raw: unknown): SettingsSchema => {
 			version = 5;
 			continue;
 		}
+		if (version === 5) {
+			working = migrateV5ToV6(working as SettingsV5);
+			version = 6;
+			continue;
+		}
 		throw new Error(`Unsupported settings version: ${version}`);
 	}
 
@@ -118,7 +159,7 @@ function migrateV0ToV1(oldSettings: LegacySettingsV0): SettingsV1 {
 	const translate = getModernTranslateSettings(oldSettings.translate);
 	const queue = buildQueueSettings(oldSettings.translate);
 	return {
-		basic: oldSettings.basic,
+		basic: oldSettings.basic ?? {},
 		translate: translate,
 		websiteRules: oldSettings.websiteRules ?? [],
 		queue,
@@ -155,11 +196,69 @@ function migrateV3ToV4(oldSettings: SettingsV3): SettingsV4 {
 }
 
 /** v5 drops the removed `debug` slice. */
-function migrateV4ToV5(oldSettings: SettingsV4): SettingsSchema {
+function migrateV4ToV5(oldSettings: SettingsV4): SettingsV5 {
 	const { debug: _dropped, ...rest } = oldSettings;
 	return {
 		...rest,
 		__v: 5,
+	};
+}
+
+/**
+ * v6 splits the monolithic `basic` slice into domain-aligned `general`,
+ * `translate`, and `interactions` slices, and drops `translate.inTextTranslateIconEnabled`.
+ */
+function migrateV5ToV6(oldSettings: SettingsV5): SettingsSchema {
+	const generalDefaults = generateGeneralSettings();
+	const interactionsDefaults = generateInteractionsSettings();
+	const translateDefaults = generateTranslateSettings();
+
+	const basic = oldSettings.basic ?? {};
+	const { inTextTranslateIconEnabled: _droppedIconEnabled, ...translateRest } =
+		oldSettings.translate ?? {};
+
+	return {
+		__v: 6,
+		general: {
+			enabled: basic.enabled ?? generalDefaults.enabled,
+			theme: basic.theme ?? generalDefaults.theme,
+			progressIndicationEnabled:
+				basic.progressIndicationEnabled ??
+				generalDefaults.progressIndicationEnabled,
+			translationStyle:
+				basic.translationStyle ?? generalDefaults.translationStyle,
+		},
+		translate: {
+			...translateDefaults,
+			...translateRest,
+		},
+		interactions: {
+			floatingBallEnabled:
+				basic.floatingBallEnabled ?? interactionsDefaults.floatingBallEnabled,
+			floatingBallPosition:
+				basic.floatingBallPosition ?? interactionsDefaults.floatingBallPosition,
+			selectionPopupEnabled:
+				basic.selectionPopupEnabled ??
+				interactionsDefaults.selectionPopupEnabled,
+			autoPin: basic.autoPin ?? interactionsDefaults.autoPin,
+			selectionTranslateEnabled:
+				basic.selectionTranslateEnabled ??
+				interactionsDefaults.selectionTranslateEnabled,
+			selectionTranslateModifier:
+				basic.selectionTranslateModifier ??
+				interactionsDefaults.selectionTranslateModifier,
+			inputTranslateEnabled:
+				basic.inputTranslateEnabled ??
+				interactionsDefaults.inputTranslateEnabled,
+			keyboardShortcutEnabled:
+				basic.keyboardShortcutEnabled ??
+				interactionsDefaults.keyboardShortcutEnabled,
+			keyboardShortcut:
+				basic.keyboardShortcut ?? interactionsDefaults.keyboardShortcut,
+		},
+		services: oldSettings.services,
+		queue: oldSettings.queue,
+		websiteRules: oldSettings.websiteRules,
 	};
 }
 
@@ -196,7 +295,7 @@ function convertLegacyServices(legacy?: LegacyServices): ServicesSettings {
 
 function getModernTranslateSettings(
 	legacy?: LegacyTranslateSettings,
-): SettingsSchema["translate"] {
+): LegacyTranslateV5Settings {
 	if (!legacy) {
 		return generateTranslateSettings();
 	}

@@ -1,271 +1,300 @@
-import { Brain } from "lucide-solid";
-import { createEffect, For, on, onCleanup, onMount, Show } from "solid-js";
+import { Brain, Check, Copy, RotateCcw, X } from "@lucide/solid";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Button } from "~/components/Button";
-import { Loading } from "~/components/Loading";
 import { ScrollableReasoning } from "~/components/Reasoning";
-import { Select } from "~/components/Select";
+import { Select, type SelectOption } from "~/components/Select";
+import { Spinner } from "~/components/Spinner";
 import { useSettings } from "~/hooks/settings";
 import { createTranslation } from "~/hooks/translation";
 import { SUPPORTED_LANGUAGES } from "~/utils/constants";
 import { copyToClipboard } from "~/utils/copy";
 import { t } from "~/utils/i18n";
-import { isApple } from "~/utils/isapple";
 import { getPageContext } from "~/utils/page-context";
 import { usePopup } from "./Popup";
 
-const ATTRS = ["id", "as", "class", "role", "aria-label"];
-const getElementAttributes = (el?: HTMLElement) => {
+const extractEditableText = (node: Node): string => {
+	if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+	if (!(node instanceof Element)) return "";
+	if (node.tagName === "BR") return "\n";
+	let out = "";
+	node.childNodes.forEach((child, idx) => {
+		const chunk = extractEditableText(child);
+		const isBlock =
+			child instanceof Element &&
+			(child.tagName === "DIV" || child.tagName === "P") &&
+			idx > 0 &&
+			!out.endsWith("\n");
+		if (isBlock) out += "\n";
+		out += chunk;
+	});
+	return out;
+};
+
+const getInputElementValue = (el: HTMLElement): string => {
+	if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+		return el.value;
+	}
+	return extractEditableText(el);
+};
+
+const setInputElementValue = (el: HTMLElement, text: string) => {
+	if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+		el.value = text;
+	} else {
+		el.textContent = text;
+	}
+	el.dispatchEvent(new Event("input", { bubbles: true }));
+	el.dispatchEvent(new Event("change", { bubbles: true }));
+};
+
+const extractElementAttributes = (el: HTMLElement): Record<string, string> => {
 	const attrs: Record<string, string> = {};
-	if (!el) return attrs;
-	for (const attr of ATTRS) {
-		const value = el.getAttribute(attr);
-		if (value) {
-			attrs[attr] = value;
+	for (const attr of Array.from(el.attributes)) {
+		if (
+			["type", "placeholder", "name", "aria-label", "title"].includes(attr.name)
+		) {
+			attrs[attr.name] = attr.value;
 		}
 	}
 	return attrs;
 };
 
 const TranslateElement = (props: {
-	element?: HTMLInputElement | HTMLTextAreaElement;
-	onClose?: () => void;
+	element: HTMLElement;
+	onClose: () => void;
 }) => {
-	let ref: HTMLDivElement | undefined;
-	const { settings, setSettings } = useSettings();
-	const copyShortcut = isApple() ? "Cmd+C" : "Ctrl+C";
+	const { settings } = useSettings();
+	const [targetLang, setTargetLang] = createSignal(
+		() =>
+			settings.translate.inputTranslateLang || settings.translate.targetLang,
+	);
+	const [copied, setCopied] = createSignal(false);
 
-	const getText = () => {
-		const el = props.element;
-		if (!el) return "";
-		return el.value || el.innerText || "";
-	};
+	const sourceText = createMemo(() => getInputElementValue(props.element));
 
-	const [data, retry] = createTranslation(getText, {
-		promptId: "inputTranslate",
-		modelId: () => settings.translate.inputTranslateModel,
+	const modelId = createMemo(
+		() =>
+			settings.translate.inputTranslateModel ??
+			settings.translate.floatingTranslateModel ??
+			settings.translate.inTextTranslateModel,
+	);
+
+	const translation = createTranslation(sourceText, {
 		stream: true,
-		srcLang: () => settings.translate.sourceLang,
-		dstLang: () => settings.translate.inputTranslateLang,
+		promptId: "inputTranslate",
+		modelId,
+		srcLang: () => "auto",
+		dstLang: targetLang,
 		ctx: () => ({
 			page: getPageContext(),
 			element: {
-				tag: props.element?.tagName.toLowerCase() || "",
-				attrs: getElementAttributes(props.element),
+				tag: props.element.tagName.toLowerCase(),
+				attrs: extractElementAttributes(props.element),
 			},
 		}),
 	});
 
-	const handleRetry = () => {
-		retry();
-	};
-	const handleClose = () => {
-		props.onClose?.();
-	};
-	const handleConfirm = () => {
-		const el = props.element;
-		if (!el) return;
+	const langOptions = createMemo<SelectOption[]>(() =>
+		SUPPORTED_LANGUAGES.map((lang) => ({
+			value: lang.code,
+			label: `${lang.nativeName} (${lang.name})`,
+		})),
+	);
 
-		el.value = data() || "";
-		el.innerText = data() || "";
-
-		const inputEvent = new Event("input", { bubbles: true });
-		el.dispatchEvent(inputEvent);
-
-		const changeEvent = new Event("change", { bubbles: true });
-		el.dispatchEvent(changeEvent);
-
-		props.onClose?.();
-	};
-	const handleCopy = () => {
-		const translated = data();
-		if (!translated || data.error) return;
-		void copyToClipboard(translated);
-	};
-
-	const handleLanguageChange = (e: Event) => {
-		const value = (e.target as HTMLSelectElement).value;
-		setSettings("translate", "inputTranslateLang", value);
-	};
-
-	onMount(() => {
-		ref?.focus();
-	});
-
-	createEffect(() => {
-		const el = props.element;
-		if (!el) return;
-
-		const handleKeydown = (event: Event) => {
-			if (!(event instanceof KeyboardEvent)) return;
+	onSettled(() => {
+		const handleKeydown = (event: KeyboardEvent) => {
 			if (event.ctrlKey || event.metaKey || event.altKey) return;
 			const key = event.key.toLowerCase();
-			const shouldHandle =
-				key === "escape" || key === "c" || key === "enter" || key === "r";
-			if (!shouldHandle) return;
-
-			event.preventDefault();
-			event.stopPropagation();
-			switch (key) {
-				case "escape":
-				case "c":
-					handleClose();
-					break;
-				case "enter":
-					handleConfirm();
-					break;
-				case "r":
-					handleRetry();
-					break;
+			if (key === "escape") {
+				event.preventDefault();
+				event.stopPropagation();
+				props.onClose();
 			}
 		};
-
-		document.addEventListener("keydown", handleKeydown, { capture: true });
-		onCleanup(() => {
-			document.removeEventListener("keydown", handleKeydown, { capture: true });
-		});
+		document.addEventListener("keydown", handleKeydown, true);
+		return () => {
+			document.removeEventListener("keydown", handleKeydown, true);
+		};
 	});
 
-	onCleanup(() => {
-		props.onClose?.();
-	});
+	const handleCopy = () => {
+		const text = translation.data();
+		if (!text) return;
+		void copyToClipboard(text);
+		setCopied(true);
+		window.setTimeout(() => setCopied(false), 1200);
+	};
+
+	const handleConfirm = () => {
+		const text = translation.data();
+		if (text) {
+			setInputElementValue(props.element, text);
+		}
+		props.onClose();
+	};
 
 	return (
-		<div class="p-2 w-full h-full flex flex-col" ref={ref}>
-			<pre
-				class="p-4 rounded-box grow whitespace-pre-wrap wrap-break-word overflow-auto"
-				classList={{
-					"bg-error/10": !!data.error,
-					"text-error-content": !!data.error,
-					"bg-base-100": !data.error,
-				}}
-			>
-				{data.streaming && <Loading size="xs" />}
-				{data.error ? data.error.message : data()}
-				<Show when={data.reasoning}>
-					{(reasoning) => (
-						<div class="mt-3 rounded-box border border-base-300 p-3 bg-base-100">
-							<div class="mb-2 flex items-center gap-2 text-xs text-base-content/70">
-								<Brain size={14} />
-								{t("floatingTranslator.sections.reasoning")}
-							</div>
-							<ScrollableReasoning text={reasoning() || ""} />
+		<div class="pt-input-translator">
+			<Show when={translation.reasoning()}>
+				{(reasoning) => (
+					<div class="pt-stack pt-stack--xs">
+						<div class="pt-row pt-text-xs pt-muted">
+							<Brain size={13} strokeWidth={1.75} aria-hidden="true" />
+							<span>{t("floatingTranslator.sections.reasoning")}</span>
 						</div>
-					)}
+						<ScrollableReasoning
+							text={reasoning()}
+							defaultOpen={false}
+							streaming={translation.reasoningStreaming()}
+						/>
+					</div>
+				)}
+			</Show>
+
+			<pre
+				class={[
+					"pt-input-translator__preview",
+					{
+						"pt-input-translator__preview--error": Boolean(translation.error()),
+					},
+				]}
+			>
+				<Show
+					when={translation.error()}
+					fallback={
+						<Show
+							when={translation.data()}
+							fallback={
+								<span class="pt-muted">
+									{translation.loading()
+										? t("common.loading")
+										: t("translatorWindow.placeholders.result")}
+								</span>
+							}
+						>
+							{(output) => <>{output()}</>}
+						</Show>
+					}
+				>
+					{(err) => <>{err().message}</>}
 				</Show>
 			</pre>
-			<div class="mt-4 flex justify-end gap-2">
-				<Select
-					size="xs"
-					value={settings.translate.inputTranslateLang}
-					onChange={handleLanguageChange}
-				>
-					<For each={SUPPORTED_LANGUAGES}>
-						{(lang) => (
-							<option
-								selected={lang.code === settings.translate.inputTranslateLang}
-								value={lang.code}
-							>
-								{lang.nativeName}
-							</option>
-						)}
-					</For>
-				</Select>
-				<div class="grow" />
+
+			<div class="pt-input-translator__footer">
+				<div class="pt-grow">
+					<Select
+						size="xs"
+						aria-label={t("settings.translation.targetLanguage")}
+						options={langOptions()}
+						value={targetLang()}
+						onChange={(e) => setTargetLang(e.currentTarget.value)}
+					/>
+				</div>
+
+				<Show when={translation.loading()}>
+					<Spinner size="xs" variant="accent" />
+				</Show>
+
+				<Show when={translation.error()}>
+					<Button
+						size="xs"
+						variant="danger"
+						onClick={() => translation.retry()}
+					>
+						<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
+						<span>{t("common.retry")}</span>
+					</Button>
+				</Show>
+
 				<Button
 					size="xs"
-					onClick={handleRetry}
-					disabled={data.loading && data.streaming}
-				>
-					{data.loading && data.streaming ? (
-						<>
-							<Loading size="xs" />
-							{t("common.loading")}
-						</>
-					) : (
-						<>
-							<kbd class="kbd kbd-xs text-base-content">R</kbd>
-							{t("common.retry")}
-						</>
-					)}
-				</Button>
-				<Button
-					size="xs"
+					variant="ghost"
+					disabled={!translation.data()}
 					onClick={handleCopy}
-					disabled={!data() || !!data.error}
 				>
-					<kbd class="kbd kbd-xs text-base-content">{copyShortcut}</kbd>
-					{t("common.copy")}
+					<Show
+						when={copied()}
+						fallback={<Copy size={12} strokeWidth={1.75} aria-hidden="true" />}
+					>
+						<Check size={12} strokeWidth={1.75} aria-hidden="true" />
+					</Show>
+					<span>{t("common.copy")}</span>
 				</Button>
-				<Button variant="error" size="xs" onClick={handleClose}>
-					<kbd class="kbd kbd-xs">C</kbd>
-					{t("common.close")}
+
+				<Button size="xs" variant="ghost" onClick={props.onClose}>
+					<X size={12} strokeWidth={1.75} aria-hidden="true" />
+					<span>{t("common.close")}</span>
 				</Button>
-				<Button variant="success" size="xs" onClick={handleConfirm}>
-					<kbd class="kbd kbd-xs">↵</kbd>
-					{t("common.confirm")}
+
+				<Button
+					size="xs"
+					variant="primary"
+					disabled={!translation.data() || translation.loading()}
+					onClick={handleConfirm}
+				>
+					<Check size={12} strokeWidth={1.75} aria-hidden="true" />
+					<span>{t("common.confirm")}</span>
 				</Button>
 			</div>
 		</div>
 	);
 };
 
-interface Props {
+export interface InputTranslatorProps {
 	element?: HTMLElement;
 	onClose?: () => void;
 }
-export default (props: Props) => {
+
+const calculatePopupPosition = (element: HTMLElement) => {
+	const rect = element.getBoundingClientRect();
+	const popupWidth = 400;
+	const popupHeight = 320;
+	const viewportWidth = window.innerWidth;
+	const viewportHeight = window.innerHeight;
+
+	let x = rect.left;
+	let y = rect.bottom + 8;
+
+	if (x + popupWidth > viewportWidth) {
+		x = Math.max(8, viewportWidth - popupWidth - 8);
+	}
+	if (y + popupHeight > viewportHeight) {
+		const above = rect.top - popupHeight - 8;
+		y = above >= 8 ? above : Math.max(8, viewportHeight - popupHeight - 8);
+	}
+
+	return { x, y, width: popupWidth, height: popupHeight };
+};
+
+export default (props: InputTranslatorProps) => {
 	const { addPopup } = usePopup();
 
-	// Calculate position near the input element
-	const calculatePopupPosition = (element: HTMLElement) => {
-		const rect = element.getBoundingClientRect();
-		const popupWidth = 400;
-		const popupHeight = 320;
-		const spacing = 8;
-
-		// Try to position below the input element first
-		let x = rect.left;
-		let y = rect.bottom + spacing;
-
-		// If not enough space below, position above
-		if (y + popupHeight > window.innerHeight) {
-			y = rect.top - popupHeight - spacing;
-		}
-
-		// If still not enough space, position to the right or left
-		if (y < 0) {
-			y = rect.top;
-			if (rect.right + popupWidth + spacing < window.innerWidth) {
-				x = rect.right + spacing;
-			} else {
-				x = rect.left - popupWidth - spacing;
-			}
-		}
-
-		return { x, y, width: popupWidth, height: popupHeight };
-	};
-
 	createEffect(
-		on(
-			() => props.element,
-			(element) => {
-				if (element) {
-					const pos = calculatePopupPosition(element);
-					const currentPopup = addPopup({
-						...pos,
-						pinned: true,
-						content: () => (
-							<TranslateElement
-								element={element as HTMLInputElement | HTMLTextAreaElement}
-								onClose={() => currentPopup.close()}
-							/>
-						),
-					});
-
-					onCleanup(() => currentPopup.close());
-				}
-			},
-		),
+		() => props.element,
+		(element) => {
+			if (!element) return;
+			const pos = calculatePopupPosition(element);
+			const popup = addPopup({
+				...pos,
+				pinned: true,
+				content: () => (
+					<TranslateElement
+						element={element}
+						onClose={() => {
+							popup.close();
+							props.onClose?.();
+						}}
+					/>
+				),
+			});
+			return () => popup.close();
+		},
 	);
 
 	return null;

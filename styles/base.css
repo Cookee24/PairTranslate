@@ -1,0 +1,156 @@
+@layer base {
+	html,
+	body {
+		margin: 0;
+		padding: 0;
+		background-color: var(--pt-bg-canvas);
+		color: var(--pt-ink);
+		font-family: var(--pt-font-sans);
+		font-size: var(--pt-text-base);
+		line-height: var(--pt-leading-normal);
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+
+	:focus-visible {
+		outline: none;
+		box-shadow: var(--pt-focus-ring);
+	}
+
+	::selection {
+		background-color: var(--pt-accent-soft);
+		color: var(--pt-ink);
+	}
+
+	::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	::-webkit-scrollbar-thumb {
+		background-color: var(--pt-border-strong);
+		border-radius: var(--pt-radius-pill);
+		border: 2px solid transparent;
+		background-clip: content-box;
+	}
+
+	::-webkit-scrollbar-thumb:hover {
+		background-color: var(--pt-ink-muted);
+	}
+}
+
+@layer utilities {
+	.pt-sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	.pt-no-scrollbar {
+		scrollbar-width: none;
+	}
+
+	.pt-no-scrollbar::-webkit-scrollbar {
+		display: none;
+	}
+
+	.pt-mono {
+		font-family: var(--pt-font-mono);
+	}
+
+	.pt-serif {
+		font-family: var(--pt-font-serif);
+	}
+
+	.pt-tabular {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.pt-truncate {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.pt-fullscreen-loading {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: 100vh;
+		background-color: var(--pt-bg-canvas);
+		color: var(--pt-ink-secondary);
+	}
+
+	.pt-hidden-input {
+		display: none;
+	}
+
+	.pt-stack {
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-3);
+		min-width: 0;
+	}
+
+	.pt-stack--xs {
+		gap: var(--pt-space-1);
+	}
+
+	.pt-stack--sm {
+		gap: var(--pt-space-2);
+	}
+
+	.pt-stack--lg {
+		gap: var(--pt-space-5);
+	}
+
+	.pt-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--pt-space-2);
+	}
+
+	.pt-between {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--pt-space-3);
+	}
+
+	.pt-grow {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.pt-text-xs {
+		font-size: var(--pt-text-xs);
+	}
+
+	.pt-text-sm {
+		font-size: var(--pt-text-sm);
+	}
+
+	.pt-muted {
+		color: var(--pt-ink-muted);
+	}
+
+	.pt-secondary {
+		color: var(--pt-ink-secondary);
+	}
+
+	.pt-danger-text {
+		color: var(--pt-danger);
+	}
+}

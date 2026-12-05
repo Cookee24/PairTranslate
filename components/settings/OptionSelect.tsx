@@ -1,66 +1,78 @@
-import { type Component, type JSX, splitProps } from "solid-js";
-import { cn } from "~/utils/cn";
+import { createUniqueId, For, omit, Show } from "solid-js";
+import {
+	Select,
+	type SelectOption,
+	type SelectProps,
+} from "~/components/Select";
 import { FormField } from "./FormField";
 
-export interface SelectOption {
-	value: string | number;
-	label: string | JSX.Element;
-	disabled?: boolean;
-}
+export type { SelectOption };
 
 export interface OptionSelectProps
-	extends Omit<JSX.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+	extends Omit<SelectProps, "error" | "options" | "id"> {
+	id?: string;
 	label?: string;
 	helperText?: string;
 	error?: string;
 	required?: boolean;
-	options?: SelectOption[];
+	hint?: string;
+	options: readonly SelectOption[];
 	placeholder?: string;
 }
 
-export const OptionSelect: Component<OptionSelectProps> = (props) => {
-	const [local, selectProps] = splitProps(props, [
+export const OptionSelect = (props: OptionSelectProps) => {
+	const selectProps = omit(
+		props,
+		"id",
 		"label",
 		"helperText",
 		"error",
 		"required",
+		"hint",
 		"options",
 		"placeholder",
 		"class",
-	]);
+	);
+
+	const fallbackId = createUniqueId();
+	const fieldId = () => props.id ?? fallbackId;
 
 	return (
 		<FormField
-			label={local.label}
-			helperText={local.helperText}
-			error={local.error}
-			required={local.required}
-			class={local.class}
+			controlId={fieldId()}
+			label={props.label}
+			helperText={props.helperText}
+			error={props.error}
+			required={props.required}
+			disabled={Boolean(props.disabled)}
+			hint={props.hint}
+			class={props.class}
 		>
-			<select
-				{...selectProps}
-				class={cn(
-					"select select-bordered w-full",
-					local.error && "select-error",
-					props.class,
-				)}
-			>
-				{local.placeholder && (
-					<option disabled selected value="">
-						{local.placeholder}
-					</option>
-				)}
-				{local.options?.map((option) => (
-					<option
-						value={option.value}
-						disabled={option.disabled}
-						selected={selectProps.value === option.value}
-					>
-						{option.label}
-					</option>
-				))}
-				{props.children}
-			</select>
+			{(ctx) => (
+				<Select
+					{...selectProps}
+					id={ctx.id}
+					error={Boolean(props.error)}
+					aria-describedby={ctx.describedBy}
+				>
+					<Show when={props.placeholder}>
+						<option value="" disabled>
+							{props.placeholder}
+						</option>
+					</Show>
+					<For each={props.options} keyed={false}>
+						{(option) => (
+							<option
+								value={option().value}
+								disabled={option().disabled}
+								selected={String(props.value ?? "") === String(option().value)}
+							>
+								{option().label}
+							</option>
+						)}
+					</For>
+				</Select>
+			)}
 		</FormField>
 	);
 };

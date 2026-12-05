@@ -1,129 +1,121 @@
-import { Activity, Layers, Package, Scale, Zap } from "lucide-solid";
+import { Gauge, RotateCcw } from "@lucide/solid";
+import { createMemo, For, Show } from "solid-js";
+import { Badge } from "~/components/Badge";
 import { Button } from "~/components/Button";
+import { FormGrid } from "~/components/settings/FormGrid";
+import { NumberInput } from "~/components/settings/NumberInput";
 import { t } from "~/utils/i18n";
 import type { QueueControlSettings, QueueOverride } from "~/utils/settings/def";
 
 export interface QueueOverrideFieldsProps {
 	value?: QueueOverride;
 	defaults: QueueControlSettings;
-	onChange: (value: QueueOverride | undefined) => void;
+	errors?: Partial<Record<keyof QueueOverride, string>>;
+	onChange: (next: QueueOverride | undefined) => void;
 }
 
-const fieldKeys: Array<keyof QueueOverride> = [
-	"requestConcurrency",
-	"tokensPerMinute",
-	"maxBatchSize",
-	"maxTokensPerBatch",
-];
-
-const fieldConstraints: Record<
-	keyof QueueOverride,
-	{ min: number; max?: number; step?: number }
-> = {
-	requestConcurrency: { min: 1, max: 64 },
-	tokensPerMinute: { min: 1, step: 1000 },
-	maxBatchSize: { min: 1, max: 100 },
-	maxTokensPerBatch: { min: 1, max: 200000, step: 100 },
-};
-
-const labelKeyForField = (
-	field: keyof QueueOverride,
-):
-	| "settings.flowControl.requestConcurrency"
-	| "settings.flowControl.tokensPerMinute"
-	| "settings.flowControl.maxBatchSize"
-	| "settings.flowControl.maxTokensPerBatch" => {
-	if (field === "requestConcurrency") {
-		return "settings.flowControl.requestConcurrency";
-	}
-	if (field === "tokensPerMinute") {
-		return "settings.flowControl.tokensPerMinute";
-	}
-	if (field === "maxTokensPerBatch") {
-		return "settings.flowControl.maxTokensPerBatch";
-	}
-	return "settings.flowControl.maxBatchSize";
-};
+const OVERRIDE_FIELDS = [
+	{
+		key: "requestConcurrency" as const,
+		labelKey: "settings.flowControl.requestConcurrency",
+		min: 1,
+		max: 100,
+	},
+	{
+		key: "tokensPerMinute" as const,
+		labelKey: "settings.flowControl.tokensPerMinute",
+		min: 1,
+		max: 10000000,
+	},
+	{
+		key: "maxBatchSize" as const,
+		labelKey: "settings.flowControl.maxBatchSize",
+		min: 1,
+		max: 100,
+	},
+	{
+		key: "maxTokensPerBatch" as const,
+		labelKey: "settings.flowControl.maxTokensPerBatch",
+		min: 1,
+		max: 200000,
+	},
+] as const;
 
 export const QueueOverrideFields = (props: QueueOverrideFieldsProps) => {
-	const updateQueueField = (field: keyof QueueOverride, value: string) => {
-		const trimmed = value.trim();
-		const parsed = trimmed === "" ? undefined : Number(trimmed);
-		if (parsed !== undefined && Number.isNaN(parsed)) return;
+	const hasAnyOverride = createMemo(() => {
+		const q = props.value;
+		if (!q) return false;
+		return OVERRIDE_FIELDS.some((f) => q[f.key] !== undefined);
+	});
 
-		const next = props.value ? { ...props.value } : {};
-		if (parsed === undefined) {
-			delete next[field];
+	const updateField = (key: keyof QueueOverride, rawValue: string) => {
+		const trimmed = rawValue.trim();
+		const current: QueueOverride = { ...(props.value ?? {}) };
+
+		if (trimmed === "") {
+			delete current[key];
 		} else {
-			next[field] = parsed;
+			const parsed = Number(trimmed);
+			if (Number.isNaN(parsed)) return;
+			current[key] = parsed;
 		}
 
-		const hasValues = Object.keys(next).length > 0;
-		props.onChange(hasValues ? next : undefined);
-	};
-
-	const getValue = (field: keyof QueueOverride) => props.value?.[field] ?? "";
-
-	const iconMap: Record<keyof QueueOverride, typeof Layers> = {
-		requestConcurrency: Layers,
-		tokensPerMinute: Zap,
-		maxBatchSize: Package,
-		maxTokensPerBatch: Scale,
+		const remainingKeys = Object.keys(current).filter(
+			(k) => current[k as keyof QueueOverride] !== undefined,
+		);
+		props.onChange(remainingKeys.length > 0 ? current : undefined);
 	};
 
 	return (
-		<div class="space-y-4 rounded-2xl bg-base-200/70 p-4">
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<div class="flex items-center gap-2 text-sm font-semibold">
-					<Activity size={16} />
-					{t("settings.services.flowControl.title")}
+		<div class="pt-queue-box">
+			<div class="pt-queue-box__head">
+				<div class="pt-stack pt-stack--xs">
+					<span class="pt-queue-box__title">
+						<Gauge size={14} strokeWidth={1.75} aria-hidden="true" />
+						<span>{t("settings.services.flowControl.title")}</span>
+					</span>
+					<span class="pt-text-xs pt-muted">
+						{t("settings.services.flowControl.description")}
+					</span>
 				</div>
-				<Button
-					variant="ghost"
-					size="xs"
-					onClick={() => props.onChange(undefined)}
-					disabled={!props.value}
-				>
-					{t("settings.services.flowControl.reset")}
-				</Button>
+
+				<div class="pt-row">
+					<Show
+						when={hasAnyOverride()}
+						fallback={
+							<Badge size="xs" variant="neutral">
+								{t("settings.services.flowControl.usingGlobal")}
+							</Badge>
+						}
+					>
+						<Button
+							size="xs"
+							variant="ghost"
+							onClick={() => props.onChange(undefined)}
+						>
+							<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
+							<span>{t("settings.services.flowControl.reset")}</span>
+						</Button>
+					</Show>
+				</div>
 			</div>
 
-			<div class="grid gap-4 md:grid-cols-2">
-				{fieldKeys.map((field) => {
-					const Icon = iconMap[field];
-					return (
-						<div class="form-control">
-							<div class="label pb-1 justify-between">
-								<span class="label-text text-xs font-semibold uppercase text-base-content/70">
-									{t(labelKeyForField(field))}
-								</span>
-								<span class="label-text-alt text-[11px] text-base-content/50">
-									{t("common.globalDefault")}: {props.defaults[field]}
-								</span>
-							</div>
-							<label class="input input-sm input-bordered flex items-center gap-2">
-								<Icon size={14} class="text-base-content/60" />
-								<input
-									type="number"
-									class="grow bg-transparent text-sm"
-									value={getValue(field)}
-									min={fieldConstraints[field].min}
-									max={fieldConstraints[field].max}
-									step={fieldConstraints[field].step}
-									placeholder={String(props.defaults[field])}
-									onChange={(e) =>
-										updateQueueField(field, e.currentTarget.value)
-									}
-								/>
-							</label>
-						</div>
-					);
-				})}
-			</div>
-
-			<p class="text-center text-[11px] text-base-content/60">
-				{t("settings.services.flowControl.usingGlobal")}
-			</p>
+			<FormGrid cols={2}>
+				<For each={OVERRIDE_FIELDS} keyed={false}>
+					{(field) => (
+						<NumberInput
+							size="sm"
+							label={t(field().labelKey)}
+							min={field().min}
+							max={field().max}
+							placeholder={`${t("common.globalDefault")}: ${props.defaults[field().key]}`}
+							value={props.value?.[field().key] ?? ""}
+							error={props.errors?.[field().key]}
+							onInput={(e) => updateField(field().key, e.currentTarget.value)}
+						/>
+					)}
+				</For>
+			</FormGrid>
 		</div>
 	);
 };

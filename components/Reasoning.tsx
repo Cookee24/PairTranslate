@@ -1,65 +1,77 @@
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { ChevronDown, Sparkles } from "@lucide/solid";
+import { createEffect, createSignal, Show } from "solid-js";
+import { t } from "~/utils/i18n";
 import { MdStyled } from "./MD";
 
-// Shared ResizeObserver instance
-let sharedResizeObserver: ResizeObserver | null = null;
-const resizeCallbacks = new WeakMap<Element, () => void>();
+export interface ScrollableReasoningProps {
+	text: string;
+	defaultOpen?: boolean;
+	streaming?: boolean;
+}
 
-const getSharedResizeObserver = () => {
-	if (!sharedResizeObserver) {
-		sharedResizeObserver = new ResizeObserver((entries) => {
-			for (const entry of entries) {
-				const callback = resizeCallbacks.get(entry.target);
-				callback?.();
+export const ScrollableReasoning = (props: ScrollableReasoningProps) => {
+	let scrollContainer: HTMLDivElement | undefined;
+	const [isSticky, setIsSticky] = createSignal(true);
+	const [isOpen, setIsOpen] = createSignal(false);
+
+	createEffect(
+		() => props.defaultOpen,
+		(open) => {
+			if (open !== undefined) {
+				setIsOpen(open);
 			}
-		});
-	}
-	return sharedResizeObserver;
-};
+		},
+	);
 
-export const ScrollableReasoning = (props: { text: string }) => {
-	const [containerRef, setContainerRef] = createSignal<HTMLDivElement>();
-	const [showTop, setShowTop] = createSignal(false);
-	const [showBottom, setShowBottom] = createSignal(false);
+	createEffect(
+		() => [props.text, isOpen(), isSticky()] as const,
+		([_text, open, sticky]) => {
+			if (!scrollContainer || !open || !sticky) return;
+			scrollContainer.scrollTop = scrollContainer.scrollHeight;
+		},
+	);
 
-	const checkScroll = () => {
-		const el = containerRef();
-		if (!el) return;
-
-		const { scrollTop, scrollHeight, clientHeight } = el;
-		setShowTop(scrollTop > 0);
-		setShowBottom(scrollTop + clientHeight < scrollHeight - 1);
+	const handleScroll = () => {
+		if (!scrollContainer) return;
+		const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
+		setIsSticky(scrollHeight - scrollTop - clientHeight < 20);
 	};
 
-	createEffect(() => {
-		const el = containerRef();
-		if (!el) return;
-
-		checkScroll();
-		el.addEventListener("scroll", checkScroll, { passive: true });
-
-		const observer = getSharedResizeObserver();
-		resizeCallbacks.set(el, checkScroll);
-		observer.observe(el);
-
-		onCleanup(() => {
-			el.removeEventListener("scroll", checkScroll);
-			observer.unobserve(el);
-			resizeCallbacks.delete(el);
-		});
-	});
-
 	return (
-		<div class="w-full flex flex-col">
-			<span class="w-full mx-2 text-end align-middle text-xs">
-				{showTop() ? "↑" : "•"}
-			</span>
-			<div ref={setContainerRef} class="max-h-32 overflow-y-auto">
+		<details
+			class={[
+				"pt-reasoning",
+				{ "pt-reasoning--streaming": Boolean(props.streaming) },
+			]}
+			open={isOpen()}
+			onToggle={(e) => setIsOpen(e.currentTarget.open)}
+		>
+			<summary class="pt-reasoning__summary">
+				<span class="pt-row">
+					<Sparkles
+						size={13}
+						strokeWidth={1.75}
+						class="pt-reasoning__icon"
+						aria-hidden="true"
+					/>
+					<span>{t("floatingTranslator.sections.reasoning")}</span>
+					<Show when={props.streaming}>
+						<span class="pt-reasoning__dots" aria-hidden="true">
+							<span class="pt-reasoning__dot" />
+							<span class="pt-reasoning__dot" />
+							<span class="pt-reasoning__dot" />
+						</span>
+					</Show>
+				</span>
+				<ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+			</summary>
+			<div
+				ref={(el) => (scrollContainer = el)}
+				onScroll={handleScroll}
+				class="pt-reasoning__scroll"
+			>
 				<MdStyled text={props.text} />
 			</div>
-			<span class="w-full mx-2 text-end align-middle text-xs">
-				{showBottom() ? "↓" : "•"}
-			</span>
-		</div>
+		</details>
 	);
 };

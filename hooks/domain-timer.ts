@@ -1,10 +1,4 @@
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	on,
-	onCleanup,
-} from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { browser } from "wxt/browser";
 import type { DomainTimersMap } from "~/utils/constants";
 import { DOMAIN_TIMER_UNTIL_CLOSE, STORAGE_KEYS } from "~/utils/constants";
@@ -42,44 +36,42 @@ export function createDomainEnabledTimer(
 		}
 	};
 
-	createEffect(
-		on(domainKey, (key) => {
-			if (!key) {
-				setRemaining(undefined);
-				return;
-			}
+	createEffect(domainKey, (key) => {
+		if (!key) {
+			setRemaining(undefined);
+			return;
+		}
 
-			let disposed = false;
+		let disposed = false;
 
-			const syncFromStorage = async () => {
-				const result = await browser.storage.local.get([
-					STORAGE_KEYS.domainTimers,
-				]);
-				if (disposed) return;
-				const timers = (result[STORAGE_KEYS.domainTimers] ??
-					{}) as DomainTimersMap;
-				updateRemainingFromTimerValue(timers[key]);
-			};
+		const syncFromStorage = async () => {
+			const result = await browser.storage.local.get([
+				STORAGE_KEYS.domainTimers,
+			]);
+			if (disposed) return;
+			const timers = (result[STORAGE_KEYS.domainTimers] ??
+				{}) as DomainTimersMap;
+			updateRemainingFromTimerValue(timers[key]);
+		};
 
-			syncFromStorage();
+		void syncFromStorage();
 
-			const listener: Parameters<
-				typeof browser.storage.onChanged.addListener
-			>[0] = (changes, areaName) => {
-				if (areaName !== "local") return;
-				const timersChange = changes[STORAGE_KEYS.domainTimers];
-				if (!timersChange) return;
-				const timers = (timersChange.newValue ?? {}) as DomainTimersMap;
-				updateRemainingFromTimerValue(timers[key]);
-			};
+		const listener: Parameters<
+			typeof browser.storage.onChanged.addListener
+		>[0] = (changes, areaName) => {
+			if (areaName !== "local") return;
+			const timersChange = changes[STORAGE_KEYS.domainTimers];
+			if (!timersChange) return;
+			const timers = (timersChange.newValue ?? {}) as DomainTimersMap;
+			updateRemainingFromTimerValue(timers[key]);
+		};
 
-			browser.storage.onChanged.addListener(listener);
-			onCleanup(() => {
-				disposed = true;
-				browser.storage.onChanged.removeListener(listener);
-			});
-		}),
-	);
+		browser.storage.onChanged.addListener(listener);
+		return () => {
+			disposed = true;
+			browser.storage.onChanged.removeListener(listener);
+		};
+	});
 
 	return [
 		remaining,

@@ -1,114 +1,153 @@
+import { Eye, EyeOff, RefreshCw } from "@lucide/solid";
 import {
-	Box,
-	Eye,
-	EyeOff,
-	Globe,
-	KeyRound,
-	Package,
-	RefreshCcw,
-	Scale,
-	SquarePen,
-	Thermometer,
-} from "lucide-solid";
-import { createEffect, createSignal, on, Show } from "solid-js";
-import z from "zod";
+	createEffect,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	Show,
+} from "solid-js";
+import type { z } from "zod";
+import { Alert } from "~/components/Alert";
 import { Button } from "~/components/Button";
-import { Modal } from "~/components/Modal";
-import { cn } from "~/utils/cn";
+import { Dialog } from "~/components/Dialog";
+import { Input, Textarea } from "~/components/Input";
+import { Select } from "~/components/Select";
+import { FormField } from "~/components/settings/FormField";
+import { FormGrid } from "~/components/settings/FormGrid";
+import { NumberInput } from "~/components/settings/NumberInput";
+import {
+	OptionSelect,
+	type SelectOption,
+} from "~/components/settings/OptionSelect";
+import { useSettings } from "~/hooks/settings";
 import { t } from "~/utils/i18n";
 import { createLLMClient } from "~/utils/llm";
-import { THINKING_BUDGET_LEVELS } from "~/utils/llm/thinking";
+import {
+	THINKING_BUDGET_LEVELS,
+	type ThinkingBudget,
+} from "~/utils/llm/thinking";
+import type { Model } from "~/utils/llm/types";
 import {
 	LLMServiceSettings,
-	type QueueControlSettings,
+	type QueueOverride,
+	type ServiceSettings,
 } from "~/utils/settings/def";
 import { LLMServiceTemplates } from "~/utils/settings/default";
 import { QueueOverrideFields } from "../components/QueueOverrideFields";
 
-type LLMService = z.infer<typeof LLMServiceSettings>;
+type LLMService = Extract<ServiceSettings, { type: "llm" }>;
 
-interface LLMModalProps {
-	modelInfo?: LLMService;
-	onSave: (config: LLMService) => void;
+export interface LLMModalProps {
+	open: boolean;
 	onClose: () => void;
-	open?: boolean;
-	queueDefaults: QueueControlSettings;
+	onSave: (config: LLMService) => void;
+	initialConfig?: LLMService;
 }
 
 export default (props: LLMModalProps) => {
-	const DEFAULT: LLMService = {
-		type: "llm",
-		name: "",
-		baseUrl: "",
-		apiSpec: "openai",
-		apiKey: "",
-		model: "",
-	};
-	const [formData, setFormData] = createSignal(props.modelInfo || DEFAULT);
-	const [extraBodyStr, setExtraBodyStr] = createSignal("");
+	const { settings } = useSettings();
+	const formId = createUniqueId();
 
+	const [templateIndex, setTemplateIndex] = createSignal("");
+	const [name, setName] = createSignal("");
+	const [apiSpec, setApiSpec] = createSignal<"openai" | "anthropic" | "google">(
+		"openai",
+	);
+	const [baseUrl, setBaseUrl] = createSignal("");
+	const [apiKey, setApiKey] = createSignal("");
+	const [showApiKey, setShowApiKey] = createSignal(false);
+	const [model, setModel] = createSignal("");
+	const [temperature, setTemperature] = createSignal("");
+	const [maxOutputTokens, setMaxOutputTokens] = createSignal("");
+	const [thinkingBudget, setThinkingBudget] = createSignal<ThinkingBudget | "">(
+		"",
+	);
+	const [extraBodyText, setExtraBodyText] = createSignal("");
+	const [extraBodyError, setExtraBodyError] = createSignal("");
+	const [queue, setQueue] = createSignal<QueueOverride | undefined>(undefined);
 	const [validationErrors, setValidationErrors] =
 		createSignal<z.ZodError | null>(null);
-	const [selectedTemplate, setSelectedTemplate] = createSignal<string>("");
-	const [availableModels, setAvailableModels] = createSignal<string[]>([]);
-	const [isLoadingModels, setIsLoadingModels] = createSignal<boolean>(false);
-	const [modelFetchError, setModelFetchError] = createSignal<string | null>(
-		null,
-	);
-	const [apiKeyVisible, setApiKeyVisible] = createSignal(false);
+
+	const [fetchedModels, setFetchedModels] = createSignal<Model[]>([]);
+	const [fetchingModels, setFetchingModels] = createSignal(false);
+	const [modelFetchError, setModelFetchError] = createSignal("");
 
 	createEffect(
-		on([() => props.modelInfo, () => props.open], ([info, open]) => {
-			if (open) {
-				setFormData(info || DEFAULT);
-				setExtraBodyStr(info?.extraBody ? JSON.stringify(info.extraBody) : "");
-			}
-		}),
+		() => [props.open, props.initialConfig] as const,
+		([isOpen, initial]) => {
+			if (!isOpen) return;
+			setTemplateIndex("");
+			setName(initial?.name ?? "");
+			setApiSpec(initial?.apiSpec ?? "openai");
+			setBaseUrl(initial?.baseUrl ?? "");
+			setApiKey(initial?.apiKey ?? "");
+			setShowApiKey(false);
+			setModel(initial?.model ?? "");
+			setTemperature(
+				initial?.temperature !== undefined ? String(initial.temperature) : "",
+			);
+			setMaxOutputTokens(
+				initial?.maxOutputTokens !== undefined
+					? String(initial.maxOutputTokens)
+					: "",
+			);
+			setThinkingBudget(initial?.thinkingBudget ?? "");
+			setExtraBodyText(
+				initial?.extraBody ? JSON.stringify(initial.extraBody, null, 2) : "",
+			);
+			setExtraBodyError("");
+			setQueue(initial?.queue ? structuredClone(initial.queue) : undefined);
+			setValidationErrors(null);
+			setFetchedModels([]);
+			setFetchingModels(false);
+			setModelFetchError("");
+		},
 	);
 
-	const handleTemplateChange = (templateName: string) => {
-		setSelectedTemplate(templateName);
-		const template = LLMServiceTemplates.find((t) => t.name === templateName);
-		if (template && template.type === "llm") {
-			setFormData({
-				...formData(),
-				type: "llm",
-				name: template.name,
-				baseUrl: template.baseUrl,
-				apiSpec: template.apiSpec,
-			});
-			setApiKeyVisible(false);
-		}
+	const getFieldError = (fieldPath: string[]) => {
+		const errs = validationErrors();
+		if (!errs) return undefined;
+		return errs.issues.find(
+			(i) =>
+				i.path.length === fieldPath.length &&
+				i.path.every((seg, idx) => seg === fieldPath[idx]),
+		)?.message;
+	};
+
+	const handleTemplateChange = (idxStr: string) => {
+		setTemplateIndex(idxStr);
+		if (idxStr === "") return;
+		const tpl = LLMServiceTemplates[Number(idxStr)];
+		if (!tpl) return;
+		setName(tpl.name);
+		setBaseUrl(tpl.baseUrl);
+		setApiSpec(tpl.apiSpec);
 	};
 
 	const handleFetchModels = async () => {
-		const config = formData();
-		if (!config.baseUrl) {
+		const url = baseUrl().trim();
+		if (!url) {
 			setModelFetchError(t("errors.llm.baseUrlRequired"));
 			return;
 		}
-
-		setIsLoadingModels(true);
-		setModelFetchError(null);
-
+		setFetchingModels(true);
+		setModelFetchError("");
 		try {
+			const spec = apiSpec();
 			const clientConfig = {
-				apiKey: config.apiKey,
-				baseUrl: config.baseUrl,
+				baseUrl: url,
+				apiKey: apiKey().trim(),
+				model: model().trim(),
 			};
-
-			// Create client based on API spec with proper type narrowing
 			const client =
-				config.apiSpec === "openai"
+				spec === "openai"
 					? createLLMClient("openai", clientConfig)
-					: config.apiSpec === "anthropic"
+					: spec === "anthropic"
 						? createLLMClient("anthropic", clientConfig)
 						: createLLMClient("google", clientConfig);
-
 			const models = await client.listModels();
-
-			const modelIds = Array.isArray(models) ? models.map((m) => m.id) : [];
-			setAvailableModels(modelIds);
+			setFetchedModels(models);
 		} catch (error) {
 			setModelFetchError(
 				error instanceof Error
@@ -116,416 +155,329 @@ export default (props: LLMModalProps) => {
 					: t("errors.llm.fetchModelsFailed"),
 			);
 		} finally {
-			setIsLoadingModels(false);
+			setFetchingModels(false);
 		}
 	};
 
-	const handleSave = (e: Event) => {
-		e.preventDefault();
-		const currentData = { ...formData() };
-		const ebStr = extraBodyStr().trim();
-		if (ebStr) {
+	const handleSubmit = (e?: Event) => {
+		e?.preventDefault();
+		setExtraBodyError("");
+
+		let parsedExtraBody: Record<string, unknown> | undefined;
+		const rawExtra = extraBodyText().trim();
+		if (rawExtra) {
 			try {
-				currentData.extraBody = JSON.parse(ebStr);
-			} catch (_err) {
-				setValidationErrors(
-					new z.ZodError([
-						{
-							code: "custom",
-							path: ["extraBody"],
-							message: "Invalid JSON format",
-						},
-					]),
-				);
+				const parsed = JSON.parse(rawExtra) as unknown;
+				if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+					setExtraBodyError("Extra Body must be a JSON object");
+					return;
+				}
+				parsedExtraBody = parsed as Record<string, unknown>;
+			} catch (err) {
+				setExtraBodyError(err instanceof Error ? err.message : "Invalid JSON");
 				return;
 			}
-		} else {
-			delete currentData.extraBody;
 		}
 
-		const result = LLMServiceSettings.safeParse(currentData);
-		if (result.success) {
-			props.onSave(result.data);
-			props.onClose();
-			setValidationErrors(null);
-		} else {
+		const tempRaw = temperature().trim();
+		const maxRaw = maxOutputTokens().trim();
+
+		const candidate: LLMService = {
+			type: "llm",
+			name: name().trim(),
+			apiSpec: apiSpec(),
+			baseUrl: baseUrl().trim() || undefined,
+			apiKey: apiKey().trim() || undefined,
+			model: model().trim() || undefined,
+			temperature: tempRaw !== "" ? Number(tempRaw) : undefined,
+			maxOutputTokens: maxRaw !== "" ? Number(maxRaw) : undefined,
+			thinkingBudget: thinkingBudget() || undefined,
+			extraBody: parsedExtraBody,
+			queue: queue(),
+		};
+
+		const result = LLMServiceSettings.safeParse(candidate);
+		if (!result.success) {
 			setValidationErrors(result.error);
+			return;
 		}
+
+		setValidationErrors(null);
+		props.onSave(result.data);
 	};
 
-	const getFieldError = (fieldPath: string[]) => {
-		if (!validationErrors()) return null;
-		return validationErrors()?.issues.find(
-			(issue) =>
-				issue.path.length === fieldPath.length &&
-				issue.path.every((segment, index) => segment === fieldPath[index]),
-		);
-	};
+	const apiSpecOptions = createMemo<SelectOption[]>(() => [
+		{ value: "openai", label: t("settings.llmModal.apiSpecs.openai") },
+		{ value: "anthropic", label: t("settings.llmModal.apiSpecs.anthropic") },
+		{ value: "google", label: t("settings.llmModal.apiSpecs.gemini") },
+	]);
 
-	const renderError = (fieldPath: string[]) => {
-		const error = getFieldError(fieldPath);
-		return (
-			error && (
-				<div class="label py-1">
-					<span class="label-text-alt text-xs text-error">{error.message}</span>
-				</div>
-			)
-		);
-	};
+	const thinkingOptions = createMemo<SelectOption[]>(() => [
+		{ value: "", label: t("settings.llmModal.thinkingBudgetDefault") },
+		...THINKING_BUDGET_LEVELS.map((level) => ({
+			value: level,
+			label: t(`settings.llmModal.thinkingBudgetOptions.${level}`),
+		})),
+	]);
+
+	const queueErrors = createMemo(() => ({
+		requestConcurrency: getFieldError(["queue", "requestConcurrency"]),
+		tokensPerMinute: getFieldError(["queue", "tokensPerMinute"]),
+		maxBatchSize: getFieldError(["queue", "maxBatchSize"]),
+		maxTokensPerBatch: getFieldError(["queue", "maxTokensPerBatch"]),
+	}));
 
 	return (
-		<Modal
+		<Dialog
 			open={props.open}
 			onClose={props.onClose}
+			size="lg"
 			title={
-				props.modelInfo
+				props.initialConfig
 					? t("settings.llmModal.editTitle")
 					: t("settings.llmModal.addTitle")
 			}
-			backdrop
-			actions={
+			footer={
 				<>
 					<Button variant="ghost" onClick={props.onClose}>
 						{t("common.cancel")}
 					</Button>
-					<Button variant="primary" onClick={handleSave}>
+					<Button type="submit" form={formId} variant="primary">
 						{t("common.save")}
 					</Button>
 				</>
 			}
 		>
-			<div class="space-y-6">
-				<div class="grid gap-4 md:grid-cols-2">
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.serviceTemplate")}
-							</span>
-						</div>
-						<select
-							class="select select-bordered w-full"
-							value={selectedTemplate()}
-							onChange={(e) => handleTemplateChange(e.target.value)}
-						>
-							<option value="">{t("settings.llmModal.customService")}</option>
-							{LLMServiceTemplates.map((template) => (
-								<option value={template.name}>{template.name}</option>
-							))}
-						</select>
-					</div>
+			<form id={formId} class="pt-stack pt-stack--lg" onSubmit={handleSubmit}>
+				<Show when={!props.initialConfig}>
+					<FormField label={t("settings.llmModal.serviceTemplate")}>
+						{(ctx) => (
+							<Select
+								id={ctx.id}
+								value={templateIndex()}
+								onChange={(e) => handleTemplateChange(e.currentTarget.value)}
+							>
+								<option value="">{t("settings.llmModal.customService")}</option>
+								<For each={LLMServiceTemplates} keyed={false}>
+									{(tpl, index) => (
+										<option value={String(index)}>{tpl().name}</option>
+									)}
+								</For>
+							</Select>
+						)}
+					</FormField>
+				</Show>
 
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.serviceName")}
-							</span>
-						</div>
-						<label
-							class={cn(
-								"input input-bordered flex items-center gap-2",
-								getFieldError(["name"]) && "input-error",
-							)}
-						>
-							<SquarePen size={16} class="text-base-content/60" />
-							<input
-								type="text"
-								class="grow bg-transparent"
-								value={formData().name}
-								onChange={(e) =>
-									setFormData({ ...formData(), name: e.currentTarget.value })
-								}
+				<FormGrid cols={2}>
+					<FormField
+						label={t("settings.llmModal.serviceName")}
+						required
+						error={getFieldError(["name"])}
+					>
+						{(ctx) => (
+							<Input
+								id={ctx.id}
+								aria-describedby={ctx.describedBy}
+								error={Boolean(getFieldError(["name"]))}
 								placeholder={t("settings.llmModal.serviceNamePlaceholder")}
+								value={name()}
+								onInput={(e) => setName(e.currentTarget.value)}
 							/>
-						</label>
-						{renderError(["name"])}
-					</div>
-				</div>
+						)}
+					</FormField>
 
-				<div class="grid gap-4 md:grid-cols-2">
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.apiSpec")}
-							</span>
-						</div>
-						<select
-							class="select select-bordered w-full"
-							value={formData().apiSpec}
-							onChange={(e) =>
-								setFormData({
-									...formData(),
-									apiSpec: e.currentTarget.value as
-										| "openai"
-										| "anthropic"
-										| "google",
-								})
-							}
-						>
-							<option value="openai">
-								{t("settings.llmModal.apiSpecs.openai")}
-							</option>
-							<option value="anthropic">
-								{t("settings.llmModal.apiSpecs.anthropic")}
-							</option>
-							<option value="google">
-								{t("settings.llmModal.apiSpecs.gemini")}
-							</option>
-						</select>
-					</div>
+					<OptionSelect
+						label={t("settings.llmModal.apiSpec")}
+						options={apiSpecOptions()}
+						value={apiSpec()}
+						error={getFieldError(["apiSpec"])}
+						onChange={(e) =>
+							setApiSpec(
+								e.currentTarget.value as "openai" | "anthropic" | "google",
+							)
+						}
+					/>
+				</FormGrid>
 
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.baseUrl")}
-							</span>
-						</div>
-						<label
-							class={cn(
-								"input input-bordered flex items-center gap-2",
-								getFieldError(["baseUrl"]) && "input-error",
-							)}
-						>
-							<Globe size={16} class="text-base-content/60" />
-							<input
-								type="url"
-								class="grow bg-transparent"
-								value={formData().baseUrl}
-								onChange={(e) =>
-									setFormData({ ...formData(), baseUrl: e.currentTarget.value })
-								}
-								placeholder={t("settings.llmModal.baseUrlPlaceholder")}
-							/>
-						</label>
-						{renderError(["baseUrl"])}
-					</div>
-				</div>
+				<FormField
+					label={t("settings.llmModal.baseUrl")}
+					error={getFieldError(["baseUrl"])}
+				>
+					{(ctx) => (
+						<Input
+							id={ctx.id}
+							aria-describedby={ctx.describedBy}
+							error={Boolean(getFieldError(["baseUrl"]))}
+							placeholder={t("settings.llmModal.baseUrlPlaceholder")}
+							value={baseUrl()}
+							onInput={(e) => setBaseUrl(e.currentTarget.value)}
+						/>
+					)}
+				</FormField>
 
-				<div class="grid gap-4 md:grid-cols-2">
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.apiKey")}
-							</span>
-						</div>
-						<label class="input input-bordered flex items-center gap-2">
-							<KeyRound size={16} class="text-base-content/60" />
-							<input
-								type={apiKeyVisible() ? "text" : "password"}
-								class="grow bg-transparent"
-								value={formData().apiKey || ""}
-								onChange={(e) =>
-									setFormData({ ...formData(), apiKey: e.currentTarget.value })
-								}
-								placeholder={t("settings.llmModal.apiKeyPlaceholder")}
-							/>
-							<button
-								type="button"
-								class="btn btn-ghost btn-xs btn-circle"
-								onClick={() => setApiKeyVisible((v) => !v)}
-							>
-								<Show
-									when={apiKeyVisible()}
-									fallback={<Eye size={14} class="text-base-content/60" />}
+				<FormField
+					label={t("settings.llmModal.apiKey")}
+					error={getFieldError(["apiKey"])}
+				>
+					{(ctx) => (
+						<Input
+							id={ctx.id}
+							type={showApiKey() ? "text" : "password"}
+							aria-describedby={ctx.describedBy}
+							error={Boolean(getFieldError(["apiKey"]))}
+							placeholder={t("settings.llmModal.apiKeyPlaceholder")}
+							value={apiKey()}
+							onInput={(e) => setApiKey(e.currentTarget.value)}
+							suffix={
+								<Button
+									size="xs"
+									variant="ghost"
+									iconOnly
+									aria-label={showApiKey() ? "Hide API key" : "Show API key"}
+									onClick={() => setShowApiKey((prev) => !prev)}
 								>
-									<EyeOff size={14} class="text-base-content/60" />
-								</Show>
-							</button>
-						</label>
-					</div>
+									<Show
+										when={showApiKey()}
+										fallback={
+											<Eye size={14} strokeWidth={1.75} aria-hidden="true" />
+										}
+									>
+										<EyeOff size={14} strokeWidth={1.75} aria-hidden="true" />
+									</Show>
+								</Button>
+							}
+						/>
+					)}
+				</FormField>
 
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.modelName")}
+				<div class="pt-stack pt-stack--sm">
+					<FormField
+						label={t("settings.llmModal.modelName")}
+						error={getFieldError(["model"])}
+					>
+						{(ctx) => (
+							<div class="pt-inline-row">
+								<div class="pt-inline-row__grow">
+									<Input
+										id={ctx.id}
+										aria-describedby={ctx.describedBy}
+										error={Boolean(getFieldError(["model"]))}
+										placeholder={t("settings.llmModal.modelNamePlaceholder")}
+										value={model()}
+										onInput={(e) => setModel(e.currentTarget.value)}
+									/>
+								</div>
+								<Button
+									size="md"
+									variant="outline"
+									loading={fetchingModels()}
+									onClick={() => void handleFetchModels()}
+								>
+									<Show when={!fetchingModels()}>
+										<RefreshCw
+											size={14}
+											strokeWidth={1.75}
+											aria-hidden="true"
+										/>
+									</Show>
+									<span>{t("actions.fetchModels")}</span>
+								</Button>
+							</div>
+						)}
+					</FormField>
+
+					<Show when={modelFetchError()}>
+						<Alert variant="danger" size="sm" description={modelFetchError()} />
+					</Show>
+
+					<Show when={fetchedModels().length > 0}>
+						<div class="pt-stack pt-stack--xs">
+							<span class="pt-text-xs pt-muted">
+								{t("common.modelsLoaded", [String(fetchedModels().length)])}
 							</span>
-						</div>
-						<div class="join w-full">
-							<label
-								class={cn(
-									"input input-bordered join-item flex items-center gap-2 w-full",
-									getFieldError(["model"]) && "input-error",
-								)}
-							>
-								<Box size={16} class="text-base-content/60" />
-								<input
-									type="text"
-									class="grow bg-transparent"
-									value={formData().model || ""}
-									onChange={(e) =>
-										setFormData({
-											...formData(),
-											model: e.currentTarget.value,
-										})
-									}
-									placeholder={t("settings.llmModal.modelNamePlaceholder")}
-								/>
-							</label>
-							<Button
-								type="button"
-								variant="primary"
+							<Select
 								size="sm"
-								class="join-item gap-2"
-								onClick={handleFetchModels}
-								loading={isLoadingModels()}
-								disabled={isLoadingModels() || !formData().baseUrl}
-							>
-								<RefreshCcw size={14} />
-								<span class="hidden sm:inline">{t("actions.fetchModels")}</span>
-							</Button>
-						</div>
-						{availableModels().length > 0 && (
-							<select
-								class="select select-bordered select-sm mt-2"
-								value={formData().model}
-								onChange={(e) =>
-									setFormData({ ...formData(), model: e.currentTarget.value })
-								}
+								aria-label={t("common.selectModel")}
+								value={model()}
+								onChange={(e) => {
+									if (e.currentTarget.value) {
+										setModel(e.currentTarget.value);
+									}
+								}}
 							>
 								<option value="">{t("common.selectModel")}</option>
-								{availableModels().map((model) => (
-									<option value={model}>{model}</option>
-								))}
-							</select>
-						)}
-						{renderError(["model"])}
-						{modelFetchError() && (
-							<div class="label py-1">
-								<span class="label-text-alt text-xs text-error">
-									{modelFetchError()}
-								</span>
-							</div>
-						)}
-						{availableModels().length > 0 && (
-							<div class="label py-1">
-								<span class="label-text-alt text-xs">
-									{t("common.modelsLoaded", [
-										availableModels().length.toString(),
-									])}
-								</span>
-							</div>
-						)}
-					</div>
+								<For each={fetchedModels()} keyed={false}>
+									{(item) => (
+										<option value={item().id}>
+											{item().displayName || item().id}
+										</option>
+									)}
+								</For>
+							</Select>
+						</div>
+					</Show>
 				</div>
 
-				<div class="grid gap-4 md:grid-cols-2">
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.temperature")}
-							</span>
-						</div>
-						<label class="input input-bordered flex items-center gap-2">
-							<Thermometer size={16} class="text-base-content/60" />
-							<input
-								type="number"
-								step="0.1"
-								class="grow bg-transparent"
-								value={formData().temperature ?? ""}
-								onChange={(e) =>
-									setFormData({
-										...formData(),
-										temperature: e.currentTarget.value
-											? Number(e.currentTarget.value)
-											: undefined,
-									})
-								}
-								placeholder="0.7"
-							/>
-						</label>
-					</div>
+				<FormGrid cols={3}>
+					<NumberInput
+						label={t("settings.llmModal.temperature")}
+						step={0.1}
+						min={0}
+						max={2}
+						placeholder="0.7"
+						value={temperature()}
+						error={getFieldError(["temperature"])}
+						onInput={(e) => setTemperature(e.currentTarget.value)}
+					/>
 
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.maxTokens")}
-							</span>
-						</div>
-						<label class="input input-bordered flex items-center gap-2">
-							<Package size={16} class="text-base-content/60" />
-							<input
-								type="number"
-								class="grow bg-transparent"
-								value={formData().maxOutputTokens ?? ""}
-								onChange={(e) =>
-									setFormData({
-										...formData(),
-										maxOutputTokens: e.currentTarget.value
-											? Number(e.currentTarget.value)
-											: undefined,
-									})
-								}
-								placeholder="2048"
-							/>
-						</label>
-					</div>
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.thinkingBudget")}
-							</span>
-						</div>
-						<label class="select select-bordered flex items-center gap-2">
-							<Scale size={16} class="text-base-content/60" />
-							<select
-								class="grow"
-								value={formData().thinkingBudget ?? ""}
-								onChange={(e) =>
-									setFormData({
-										...formData(),
-										thinkingBudget:
-											e.currentTarget.value === ""
-												? undefined
-												: (e.currentTarget
-														.value as (typeof THINKING_BUDGET_LEVELS)[number]),
-									})
-								}
-							>
-								<option value="">
-									{t("settings.llmModal.thinkingBudgetDefault")}
-								</option>
-								{THINKING_BUDGET_LEVELS.map((level) => (
-									<option value={level}>
-										{t(`settings.llmModal.thinkingBudgetOptions.${level}`)}
-									</option>
-								))}
-							</select>
-						</label>
-					</div>
-					<div class="form-control">
-						<div class="label pb-1">
-							<span class="label-text text-xs font-semibold uppercase text-base-content/60">
-								{t("settings.llmModal.extraBody")}
-							</span>
-						</div>
-						<label
-							class={cn("input input-bordered flex items-center gap-2", {
-								"input-error": getFieldError(["extraBody"]),
-							})}
-						>
-							<Box size={16} class="text-base-content/60" />
-							<input
-								type="text"
-								class="grow bg-transparent"
-								value={extraBodyStr()}
-								onChange={(e) => setExtraBodyStr(e.currentTarget.value)}
-								placeholder='{"top_k": 3}'
-							/>
-						</label>
-						{renderError(["extraBody"])}
-					</div>
-				</div>
+					<NumberInput
+						label={t("settings.llmModal.maxTokens")}
+						min={1}
+						placeholder="4096"
+						value={maxOutputTokens()}
+						error={getFieldError(["maxOutputTokens"])}
+						onInput={(e) => setMaxOutputTokens(e.currentTarget.value)}
+					/>
+
+					<OptionSelect
+						label={t("settings.llmModal.thinkingBudget")}
+						options={thinkingOptions()}
+						value={thinkingBudget()}
+						error={getFieldError(["thinkingBudget"])}
+						onChange={(e) =>
+							setThinkingBudget(e.currentTarget.value as ThinkingBudget | "")
+						}
+					/>
+				</FormGrid>
+
+				<FormField
+					label={t("settings.llmModal.extraBody")}
+					error={extraBodyError() || getFieldError(["extraBody"])}
+				>
+					{(ctx) => (
+						<Textarea
+							id={ctx.id}
+							rows={3}
+							class="pt-mono"
+							aria-describedby={ctx.describedBy}
+							placeholder='{"top_p": 0.9}'
+							value={extraBodyText()}
+							error={Boolean(extraBodyError() || getFieldError(["extraBody"]))}
+							onInput={(e) => {
+								setExtraBodyText(e.currentTarget.value);
+								if (extraBodyError()) setExtraBodyError("");
+							}}
+						/>
+					)}
+				</FormField>
 
 				<QueueOverrideFields
-					value={formData().queue}
-					defaults={props.queueDefaults}
-					onChange={(queue) =>
-						setFormData((prev) => ({
-							...prev,
-							queue,
-						}))
-					}
+					value={queue()}
+					defaults={settings.queue}
+					errors={queueErrors()}
+					onChange={setQueue}
 				/>
-			</div>
-		</Modal>
+			</form>
+		</Dialog>
 	);
 };

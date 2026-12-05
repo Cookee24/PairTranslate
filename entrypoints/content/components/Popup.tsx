@@ -1,409 +1,420 @@
-import { GripHorizontal, Pin, X } from "lucide-solid";
+import { GripHorizontal, Pin, PinOff, X } from "@lucide/solid";
+import type { JSX } from "@solidjs/web";
 import {
 	createContext,
 	createEffect,
 	createSignal,
+	createStore,
 	For,
-	type JSX,
-	on,
 	onCleanup,
-	onMount,
-	Show,
-	untrack,
+	onSettled,
 	useContext,
 } from "solid-js";
-import { createStore, type SetStoreFunction, type Store } from "solid-js/store";
 import { Button } from "~/components/Button";
+import { clickOutside, onElementEvent } from "~/hooks/interactions";
 import {
-	animateDown,
-	animateLift,
-	createAnimatedAppearance,
-	onOuterClick,
-} from "~/hooks/animation";
+	DATA_GRABBING_CONTAINER,
+	DATA_PREVENT_SCROLL,
+} from "~/utils/constants";
 import { t } from "~/utils/i18n";
+import type { PopupInstance } from "../types";
 
-const DEFAULT_STATE = {
-	x: 12,
-	y: 12,
-	width: 320,
-	height: 480,
-	pinned: false,
-	visible: true,
-	zIndex: 0,
-	content: () => <></>,
-};
-type PopupState = typeof DEFAULT_STATE;
+export interface PopupState extends PopupInstance {
+	content: () => JSX.Element;
+	zIndex: number;
+}
 
 export interface PopupActions {
-	togglePin: () => void;
 	close: () => void;
+	pin: () => void;
+	unpin: () => void;
 	setPosition: (x: number, y: number) => void;
 	setSize: (width: number, height: number) => void;
 }
 
-let cnt = 0;
-
-export interface PopupContext {
-	addPopup: (state?: Partial<PopupState>) => PopupActions;
-	popups: Store<PopupState[]>;
-	setPopups: SetStoreFunction<PopupState[]>;
+export interface PopupContextValue {
+	addPopup: (
+		state?: Partial<Omit<PopupState, "id" | "zIndex">>,
+	) => PopupActions;
+	popups: PopupState[];
+	removePopup: (id: string) => void;
+	bringToFront: (id: string) => void;
+	togglePin: (id: string) => void;
+	movePopup: (id: string, x: number, y: number) => void;
+	resizePopup: (id: string, width: number, height: number) => void;
 }
-const PopupContext = createContext<PopupContext>();
+
+const PopupContext = createContext<PopupContextValue>();
+
+let nextZIndex = 10;
+
+const clampPopup = (x: number, y: number, width: number, height: number) => {
+	const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
+	const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+	return {
+		x: Math.max(12, Math.min(x, Math.max(12, vw - width - 12))),
+		y: Math.max(12, Math.min(y, Math.max(12, vh - height - 12))),
+	};
+};
 
 export const PopupProvider = (props: { children: JSX.Element }) => {
-	const [popups, setPopups] = createStore([] as PopupState[]);
+	const [popups, setPopups] = createStore<PopupState[]>([]);
 
-	const value: PopupContext = {
-		addPopup: (inputState) => {
-			const lastIdx = untrack(() => popups.length);
-			const [state, setState] = createStore<PopupState>({
-				...DEFAULT_STATE,
-				...inputState,
-				zIndex: ++cnt,
-			});
-			setPopups(lastIdx, state);
+	const removePopup = (id: string) => {
+		setPopups((prev) => prev.filter((p) => p.id !== id));
+	};
 
-			return {
-				togglePin: () => setState("pinned", (p) => !p),
-				close: () => setState("visible", false),
-				setPosition: (x: number, y: number) => setState({ x, y }),
-				setSize: (width: number, height: number) => setState({ width, height }),
-			};
-		},
-		popups,
-		setPopups,
+	const bringToFront = (id: string) => {
+		setPopups((draft) => {
+			const target = draft.find((p) => p.id === id);
+			if (target) {
+				target.zIndex = ++nextZIndex;
+			}
+		});
+	};
+
+	const togglePin = (id: string) => {
+		setPopups((draft) => {
+			const target = draft.find((p) => p.id === id);
+			if (target) {
+				target.pinned = !target.pinned;
+			}
+		});
+	};
+
+	const movePopup = (id: string, x: number, y: number) => {
+		setPopups((draft) => {
+			const target = draft.find((p) => p.id === id);
+			if (target) {
+				const c = clampPopup(x, y, target.width, target.height);
+				target.x = c.x;
+				target.y = c.y;
+			}
+		});
+	};
+
+	const resizePopup = (id: string, width: number, height: number) => {
+		setPopups((draft) => {
+			const target = draft.find((p) => p.id === id);
+			if (target) {
+				target.width = Math.max(280, width);
+				target.height = Math.max(180, height);
+			}
+		});
+	};
+
+	const addPopup: PopupContextValue["addPopup"] = (input) => {
+		const id = crypto.randomUUID();
+		const width = input?.width ?? 400;
+		const height = input?.height ?? 360;
+		const clamped = clampPopup(input?.x ?? 24, input?.y ?? 24, width, height);
+
+		const entry: PopupState = {
+			id,
+			x: clamped.x,
+			y: clamped.y,
+			width,
+			height,
+			pinned: input?.pinned ?? false,
+			visible: input?.visible ?? true,
+			zIndex: ++nextZIndex,
+			content: input?.content ?? (() => null),
+		};
+
+		setPopups((draft) => {
+			draft.push(entry);
+		});
+
+		return {
+			close: () => removePopup(id),
+			pin: () => {
+				setPopups((draft) => {
+					const target = draft.find((p) => p.id === id);
+					if (target) target.pinned = true;
+				});
+			},
+			unpin: () => {
+				setPopups((draft) => {
+					const target = draft.find((p) => p.id === id);
+					if (target) target.pinned = false;
+				});
+			},
+			setPosition: (x, y) => movePopup(id, x, y),
+			setSize: (w, h) => resizePopup(id, w, h),
+		};
 	};
 
 	return (
-		<PopupContext.Provider value={value}>
+		<PopupContext
+			value={{
+				addPopup,
+				popups,
+				removePopup,
+				bringToFront,
+				togglePin,
+				movePopup,
+				resizePopup,
+			}}
+		>
 			{props.children}
-		</PopupContext.Provider>
+		</PopupContext>
 	);
 };
 
-export const usePopup = () => {
-	const context = useContext(PopupContext);
-	if (!context) {
+export const usePopup = (): PopupContextValue => {
+	const ctx = useContext(PopupContext);
+	if (!ctx) {
 		throw new Error("usePopup must be used within a PopupProvider");
 	}
+	return ctx;
+};
 
-	return context;
+const PopupCard = (props: {
+	popup: PopupState;
+	onClose: () => void;
+	onTogglePin: () => void;
+	onMove: (x: number, y: number) => void;
+	onResize: (w: number, h: number) => void;
+	onFocus: () => void;
+}) => {
+	const [dragging, setDragging] = createSignal(false);
+	const [resizing, setResizing] = createSignal(false);
+
+	createEffect(
+		() => dragging() || resizing(),
+		(active) => {
+			if (!active) return;
+			document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
+			document.documentElement.setAttribute(DATA_GRABBING_CONTAINER, "");
+			return () => {
+				document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
+				document.documentElement.removeAttribute(DATA_GRABBING_CONTAINER);
+			};
+		},
+	);
+
+	onSettled(() => {
+		const handleEscape = (e: KeyboardEvent) => {
+			if (e.key === "Escape" && !props.popup.pinned) {
+				props.onClose();
+			}
+		};
+		document.addEventListener("keydown", handleEscape);
+		return () => document.removeEventListener("keydown", handleEscape);
+	});
+
+	const outsideRef = clickOutside(
+		() => {
+			if (!props.popup.pinned && !dragging() && !resizing()) {
+				props.onClose();
+			}
+		},
+		() => !props.popup.pinned,
+	);
+
+	let activeCleanup: (() => void) | undefined;
+	onCleanup(() => activeCleanup?.());
+
+	const startDrag = (startX: number, startY: number) => {
+		activeCleanup?.();
+		const initX = props.popup.x;
+		const initY = props.popup.y;
+		setDragging(true);
+
+		const onMove = (cx: number, cy: number) => {
+			props.onMove(initX + (cx - startX), initY + (cy - startY));
+		};
+		const onMouseMove = (ev: MouseEvent) => onMove(ev.clientX, ev.clientY);
+		const onTouchMove = (ev: TouchEvent) => {
+			const touch = ev.touches[0];
+			if (touch) onMove(touch.clientX, touch.clientY);
+		};
+		const end = () => {
+			setDragging(false);
+			cleanup();
+		};
+		const cleanup = () => {
+			document.removeEventListener("mousemove", onMouseMove);
+			document.removeEventListener("mouseup", end);
+			document.removeEventListener("touchmove", onTouchMove);
+			document.removeEventListener("touchend", end);
+			activeCleanup = undefined;
+		};
+
+		document.addEventListener("mousemove", onMouseMove);
+		document.addEventListener("mouseup", end);
+		document.addEventListener("touchmove", onTouchMove, { passive: true });
+		document.addEventListener("touchend", end);
+		activeCleanup = cleanup;
+	};
+
+	const startResize = (startX: number, startY: number) => {
+		activeCleanup?.();
+		const initW = props.popup.width;
+		const initH = props.popup.height;
+		setResizing(true);
+
+		const onMove = (cx: number, cy: number) => {
+			props.onResize(initW + (cx - startX), initH + (cy - startY));
+		};
+		const onMouseMove = (ev: MouseEvent) => onMove(ev.clientX, ev.clientY);
+		const onTouchMove = (ev: TouchEvent) => {
+			const touch = ev.touches[0];
+			if (touch) onMove(touch.clientX, touch.clientY);
+		};
+		const end = () => {
+			setResizing(false);
+			cleanup();
+		};
+		const cleanup = () => {
+			document.removeEventListener("mousemove", onMouseMove);
+			document.removeEventListener("mouseup", end);
+			document.removeEventListener("touchmove", onTouchMove);
+			document.removeEventListener("touchend", end);
+			activeCleanup = undefined;
+		};
+
+		document.addEventListener("mousemove", onMouseMove);
+		document.addEventListener("mouseup", end);
+		document.addEventListener("touchmove", onTouchMove, { passive: true });
+		document.addEventListener("touchend", end);
+		activeCleanup = cleanup;
+	};
+
+	const gripMouseDown = onElementEvent("mousedown", (e) => {
+		e.preventDefault();
+		startDrag(e.clientX, e.clientY);
+	});
+	const gripTouchStart = onElementEvent(
+		"touchstart",
+		(e) => {
+			const touch = e.touches[0];
+			if (touch) startDrag(touch.clientX, touch.clientY);
+		},
+		{ passive: true },
+	);
+
+	const resizeMouseDown = onElementEvent("mousedown", (e) => {
+		e.preventDefault();
+		startResize(e.clientX, e.clientY);
+	});
+	const resizeTouchStart = onElementEvent(
+		"touchstart",
+		(e) => {
+			const touch = e.touches[0];
+			if (touch) startResize(touch.clientX, touch.clientY);
+		},
+		{ passive: true },
+	);
+
+	const focusRef = onElementEvent("mousedown", () => props.onFocus());
+
+	return (
+		<div
+			ref={[outsideRef, focusRef]}
+			class="pt-float-popup"
+			role="dialog"
+			aria-label={t("meta.name")}
+			style={{
+				left: `${props.popup.x}px`,
+				top: `${props.popup.y}px`,
+				width: `${props.popup.width}px`,
+				height: `${props.popup.height}px`,
+				"z-index": String(props.popup.zIndex),
+			}}
+		>
+			<div class="pt-float-popup__bar">
+				<div class="pt-float-popup__ctrl">
+					<Button
+						size="xs"
+						iconOnly
+						variant={props.popup.pinned ? "primary" : "ghost"}
+						aria-pressed={props.popup.pinned ? "true" : "false"}
+						aria-label={
+							props.popup.pinned ? t("actions.unpin") : t("actions.pin")
+						}
+						title={props.popup.pinned ? t("actions.unpin") : t("actions.pin")}
+						onClick={props.onTogglePin}
+					>
+						{props.popup.pinned ? (
+							<Pin size={13} strokeWidth={1.75} aria-hidden="true" />
+						) : (
+							<PinOff size={13} strokeWidth={1.75} aria-hidden="true" />
+						)}
+					</Button>
+				</div>
+
+				<div
+					ref={[gripMouseDown, gripTouchStart]}
+					aria-hidden="true"
+					class={[
+						"pt-float-popup__grip",
+						{ "pt-float-popup__grip--dragging": dragging() },
+					]}
+				>
+					<GripHorizontal size={14} strokeWidth={1.75} />
+				</div>
+
+				<div class="pt-float-popup__ctrl">
+					<Button
+						size="xs"
+						iconOnly
+						variant="ghost"
+						aria-label={t("common.close")}
+						title={t("common.close")}
+						onClick={props.onClose}
+					>
+						<X size={13} strokeWidth={1.75} aria-hidden="true" />
+					</Button>
+				</div>
+			</div>
+
+			<div class="pt-float-popup__body">{props.popup.content()}</div>
+
+			<div
+				ref={[resizeMouseDown, resizeTouchStart]}
+				aria-hidden="true"
+				class="pt-float-popup__resize"
+			>
+				<svg
+					width="10"
+					height="10"
+					viewBox="0 0 10 10"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+					stroke-linecap="round"
+				>
+					<title>{t("common.resize")}</title>
+					<path d="M9 1L1 9M9 5L5 9" />
+				</svg>
+			</div>
+		</div>
+	);
 };
 
 export const PopupRenderer = () => {
-	const { popups, setPopups } = usePopup();
+	const {
+		popups,
+		removePopup,
+		bringToFront,
+		togglePin,
+		movePopup,
+		resizePopup,
+	} = usePopup();
 
 	return (
 		<For each={popups}>
-			{(popup, index) => (
-				<PopupImpl
-					onDelete={() => {
-						const index_ = index();
-						setPopups((p) => p.filter((_, i) => i !== index_));
-					}}
-					onBringToFront={() => {
-						setPopups(index(), "zIndex", ++cnt);
-					}}
-					// @ts-ignore This should be fine on most cases
-					setState={(...args) => setPopups(index(), ...args)}
-					{...popup}
+			{(popup) => (
+				<PopupCard
+					popup={popup}
+					onClose={() => removePopup(popup.id)}
+					onFocus={() => bringToFront(popup.id)}
+					onTogglePin={() => togglePin(popup.id)}
+					onMove={(x, y) => movePopup(popup.id, x, y)}
+					onResize={(w, h) => resizePopup(popup.id, w, h)}
 				/>
 			)}
 		</For>
-	);
-};
-
-interface ImplProps extends PopupState {
-	onDelete: () => void;
-	onBringToFront: () => void;
-	setState: SetStoreFunction<PopupState>;
-}
-const PopupImpl = (props: ImplProps) => {
-	const [ref, setRef] = createSignal<HTMLDivElement>();
-	const shouldRender = createAnimatedAppearance(ref, () => props.visible);
-	createEffect(
-		on(
-			shouldRender,
-			(rendering) => {
-				if (!rendering) {
-					props.onDelete();
-				}
-			},
-			{ defer: true },
-		),
-	);
-
-	let dragRef: HTMLDivElement | undefined;
-
-	const updatePositionBounds = () => {
-		const { innerWidth, innerHeight } = window;
-		const leastX = 64;
-		const leastY = 64;
-		return {
-			minX: leastX - props.width,
-			maxX: innerWidth - leastX,
-			minY: Math.max(0, leastY - props.height),
-			maxY: innerHeight - leastY,
-		};
-	};
-	const [positionBounds, setPositionBounds] = createSignal(
-		updatePositionBounds(),
-	);
-
-	onMount(() => {
-		const resize = () => setPositionBounds(updatePositionBounds);
-		resize();
-
-		window.addEventListener("resize", resize, { passive: true });
-		onCleanup(() => window.removeEventListener("resize", resize));
-	});
-
-	// Track last touch position for movement calculations
-	let lastTouch: { x: number; y: number } | null = null;
-
-	onOuterClick(
-		ref,
-		() => props.setState("visible", false),
-		() => !props.pinned && props.visible,
-	);
-
-	const [dragging, setDragging] = createSignal(false);
-	const [resizing, setResizing] = createSignal(false);
-	createEffect(
-		on([dragging, resizing], ([dragging_, resizing_]) => {
-			const ref_ = ref();
-			if (!ref_) return;
-			if (dragging_ || resizing_) {
-				animateLift(ref_);
-			} else {
-				animateDown(ref_);
-			}
-		}),
-	);
-
-	// Mouse event handlers
-	const onDragStart = (e: MouseEvent) => {
-		if (!ref) return;
-		e.preventDefault();
-		setDragging(true);
-
-		document.addEventListener("mousemove", onDragMove);
-		document.addEventListener("mouseup", onDragEnd);
-	};
-
-	const onDragMove = (e: MouseEvent) => {
-		e.preventDefault();
-		const bounds = positionBounds();
-
-		props.setState({
-			x: Math.max(bounds.minX, Math.min(props.x + e.movementX, bounds.maxX)),
-			y: Math.max(bounds.minY, Math.min(props.y + e.movementY, bounds.maxY)),
-		});
-	};
-
-	const onDragEnd = () => {
-		setDragging(false);
-		document.removeEventListener("mousemove", onDragMove);
-		document.removeEventListener("mouseup", onDragEnd);
-	};
-
-	// Touch event handlers for dragging
-	const onTouchDragStart = (e: TouchEvent) => {
-		if (!ref || e.touches.length !== 1) return;
-		e.preventDefault();
-
-		const touch = e.touches[0];
-		if (!touch) return;
-		lastTouch = { x: touch.clientX, y: touch.clientY };
-		setDragging(true);
-
-		document.addEventListener("touchmove", onTouchDragMove, { passive: false });
-		document.addEventListener("touchend", onTouchDragEnd);
-		document.addEventListener("touchcancel", onTouchDragEnd);
-	};
-
-	const onTouchDragMove = (e: TouchEvent) => {
-		if (!lastTouch || e.touches.length !== 1) return;
-		e.preventDefault();
-
-		const touch = e.touches[0];
-		if (!touch) return;
-		const last = lastTouch;
-		const movementX = touch.clientX - last.x;
-		const movementY = touch.clientY - last.y;
-		const bounds = positionBounds();
-
-		props.setState({
-			x: Math.max(bounds.minX, Math.min(props.x + movementX, bounds.maxX)),
-			y: Math.max(bounds.minY, Math.min(props.y + movementY, bounds.maxY)),
-		});
-
-		lastTouch = { x: touch.clientX, y: touch.clientY };
-	};
-
-	const onTouchDragEnd = () => {
-		setDragging(false);
-		lastTouch = null;
-		document.removeEventListener("touchmove", onTouchDragMove);
-		document.removeEventListener("touchend", onTouchDragEnd);
-		document.removeEventListener("touchcancel", onTouchDragEnd);
-	};
-
-	// Mouse event handlers for resizing
-	const onResizeStart = (e: MouseEvent) => {
-		e.preventDefault();
-		setResizing(true);
-		document.addEventListener("mousemove", onResizeMove);
-		document.addEventListener("mouseup", onResizeEnd);
-	};
-
-	const onResizeMove = (e: MouseEvent) => {
-		e.preventDefault();
-		props.setState({
-			width: Math.max(200, props.width + e.movementX),
-			height: Math.max(150, props.height + e.movementY),
-		});
-	};
-
-	const onResizeEnd = () => {
-		setResizing(false);
-		document.removeEventListener("mousemove", onResizeMove);
-		document.removeEventListener("mouseup", onResizeEnd);
-	};
-
-	// Touch event handlers for resizing
-	const onTouchResizeStart = (e: TouchEvent) => {
-		if (e.touches.length !== 1) return;
-		e.preventDefault();
-
-		const touch = e.touches[0];
-		if (!touch) return;
-		lastTouch = { x: touch.clientX, y: touch.clientY };
-		setResizing(true);
-
-		document.addEventListener("touchmove", onTouchResizeMove, {
-			passive: false,
-		});
-		document.addEventListener("touchend", onTouchResizeEnd);
-		document.addEventListener("touchcancel", onTouchResizeEnd);
-	};
-
-	const onTouchResizeMove = (e: TouchEvent) => {
-		if (!lastTouch || e.touches.length !== 1) return;
-		e.preventDefault();
-
-		const touch = e.touches[0];
-		if (!touch) return;
-		const last = lastTouch;
-		const movementX = touch.clientX - last.x;
-		const movementY = touch.clientY - last.y;
-
-		props.setState({
-			width: Math.max(200, props.width + movementX),
-			height: Math.max(150, props.height + movementY),
-		});
-
-		lastTouch = { x: touch.clientX, y: touch.clientY };
-	};
-
-	const onTouchResizeEnd = () => {
-		setResizing(false);
-		lastTouch = null;
-		document.removeEventListener("touchmove", onTouchResizeMove);
-		document.removeEventListener("touchend", onTouchResizeEnd);
-		document.removeEventListener("touchcancel", onTouchResizeEnd);
-	};
-
-	onCleanup(() => {
-		// Mouse cleanup
-		document.removeEventListener("mousemove", onDragMove);
-		document.removeEventListener("mouseup", onDragEnd);
-		document.removeEventListener("mousemove", onResizeMove);
-		document.removeEventListener("mouseup", onResizeEnd);
-
-		// Touch cleanup
-		document.removeEventListener("touchmove", onTouchDragMove);
-		document.removeEventListener("touchend", onTouchDragEnd);
-		document.removeEventListener("touchcancel", onTouchDragEnd);
-		document.removeEventListener("touchmove", onTouchResizeMove);
-		document.removeEventListener("touchend", onTouchResizeEnd);
-		document.removeEventListener("touchcancel", onTouchResizeEnd);
-	});
-
-	return (
-		<Show when={shouldRender()}>
-			<div
-				ref={setRef}
-				class="fixed bg-base-200/90 backdrop-blur-md text-base-content rounded-box pt-0 shadow-md shadow-base-200 flex flex-col"
-				onMouseDown={props.onBringToFront}
-				onTouchStart={props.onBringToFront}
-				style={{
-					translate: `${props.x}px ${props.y}px`,
-					width: `${props.width}px`,
-					height: `${props.height}px`,
-					"z-index": props.zIndex,
-				}}
-			>
-				<div class="w-full h-6 bg-neutral text-neutral-content flex items-center justify-center relative rounded-tl-(--radius-box) rounded-tr-(--radius-box)">
-					<div
-						ref={dragRef}
-						class="absolute inset-0 flex justify-center items-center touch-none"
-						classList={{
-							"cursor-grabbing": dragging(),
-							"cursor-grab": !dragging(),
-						}}
-						onMouseDown={onDragStart}
-						onTouchStart={onTouchDragStart}
-					>
-						<GripHorizontal class="color-base-content" size={16} />
-					</div>
-					<Button
-						class="z-10 rounded-none rounded-tl-(--radius-box)"
-						variant={props.pinned ? "primary" : "ghost"}
-						size="xs"
-						onClick={() => props.setState("pinned", (p) => !p)}
-					>
-						<Pin size={16} />
-					</Button>
-					<div class="flex-1" />
-					<Button
-						class="z-10 rounded-none rounded-tr-(--radius-box)"
-						variant="ghost"
-						size="xs"
-						onClick={() => props.setState("visible", false)}
-					>
-						<X size={16} />
-					</Button>
-				</div>
-				<div class="overflow-y-auto overscroll-contain">{props.content()}</div>
-				<button
-					type="button"
-					class="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize touch-none"
-					onMouseDown={onResizeStart}
-					onTouchStart={onTouchResizeStart}
-				>
-					<ResizeIcon />
-				</button>
-			</div>
-		</Show>
-	);
-};
-
-const ResizeIcon = () => {
-	return (
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-			class="w-full h-full opacity-50"
-		>
-			<title>{t("common.resize")}</title>
-			<line x1="20" y1="14" x2="14" y2="20" />
-			<line x1="15" y1="9" x2="9" y2="15" />
-		</svg>
 	);
 };

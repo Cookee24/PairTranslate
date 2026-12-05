@@ -298,6 +298,11 @@ export async function* elementWalker(state: State): SectionGenerator {
 		observeElement(root);
 	}
 
+	if (!state.listenNew) {
+		cleanup();
+		return;
+	}
+
 	if (state.signal) {
 		if (state.signal.aborted) {
 			return;

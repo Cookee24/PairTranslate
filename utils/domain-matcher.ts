@@ -68,3 +68,27 @@ export const makeDomainMatcher = (
 		return bestMatchIndex;
 	};
 };
+
+export const matchWebsiteRule = (
+	rules: readonly { urlPatterns: readonly string[] }[],
+	domain: string,
+): number | null => {
+	if (!domain || rules.length === 0) return null;
+
+	const patterns: string[] = [];
+	const patternToRuleIndex: number[] = [];
+
+	rules.forEach((rule, ruleIndex) => {
+		for (const pattern of rule.urlPatterns) {
+			patterns.push(pattern);
+			patternToRuleIndex.push(ruleIndex);
+		}
+	});
+
+	if (patterns.length === 0) return null;
+	const matcher = makeDomainMatcher(patterns);
+	const matchedPatternIndex = matcher(domain);
+	return matchedPatternIndex === null
+		? null
+		: (patternToRuleIndex[matchedPatternIndex] ?? null);
+};

@@ -1,134 +1,64 @@
-import { mergeRefs } from "@solid-primitives/refs";
-import { type Component, type JSX, splitProps } from "solid-js";
-import { tv, type VariantProps } from "tailwind-variants";
-import { animatedFocus } from "~/hooks/animation";
-import { cn } from "~/utils/cn";
-
-const checkboxVariants = tv({
-	base: "checkbox",
-	variants: {
-		variant: {
-			neutral: "checkbox-neutral",
-			primary: "checkbox-primary",
-			secondary: "checkbox-secondary",
-			accent: "checkbox-accent",
-			info: "checkbox-info",
-			success: "checkbox-success",
-			warning: "checkbox-warning",
-			error: "checkbox-error",
-		},
-		size: {
-			lg: "checkbox-lg",
-			md: "checkbox-md",
-			sm: "checkbox-sm",
-			xs: "checkbox-xs",
-		},
-		error: {
-			true: "checkbox-error",
-		},
-	},
-	defaultVariants: {
-		variant: "neutral",
-		size: "md",
-	},
-});
+import type { JSX } from "@solidjs/web";
+import { createEffect, createUniqueId, omit, Show } from "solid-js";
 
 export interface CheckboxProps
-	extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "size">,
-		VariantProps<typeof checkboxVariants> {
+	extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
+	label?: JSX.Element;
+	hint?: JSX.Element;
 	indeterminate?: boolean;
-	label?: string;
-	helperText?: string;
 }
 
-export const Checkbox: Component<CheckboxProps> = (props) => {
-	const [local, inputProps] = splitProps(props, [
-		"size",
-		"variant",
-		"indeterminate",
+export const Checkbox = (props: CheckboxProps) => {
+	const rest = omit(
+		props,
 		"label",
-		"helperText",
-		"error",
+		"hint",
+		"indeterminate",
+		"id",
 		"class",
 		"ref",
-		"onFocus",
-		"onBlur",
-		"onChange",
-	]);
+	);
+	const generatedId = createUniqueId();
+	const inputId = () => props.id ?? generatedId;
 
-	let inputRef: HTMLInputElement | undefined;
+	const CheckboxControl = () => {
+		let inputEl: HTMLInputElement | undefined;
 
-	// Use animation hooks for focus/blur
-	animatedFocus(() => inputRef);
+		createEffect(
+			() => Boolean(props.indeterminate),
+			(indeterminate) => {
+				if (inputEl) {
+					inputEl.indeterminate = indeterminate;
+				}
+			},
+		);
 
-	const handleFocus = (
-		e: FocusEvent & {
-			currentTarget: HTMLInputElement;
-			target: HTMLInputElement;
-		},
-	) => {
-		if (typeof local.onFocus === "function") {
-			local.onFocus(e);
-		}
-	};
-
-	const handleBlur = (
-		e: FocusEvent & {
-			currentTarget: HTMLInputElement;
-			target: HTMLInputElement;
-		},
-	) => {
-		if (typeof local.onBlur === "function") {
-			local.onBlur(e);
-		}
-	};
-
-	const handleChange = (
-		e: Event & {
-			currentTarget: HTMLInputElement;
-			target: HTMLInputElement;
-		},
-	) => {
-		const target = e.target as HTMLInputElement;
-		if (local.indeterminate) {
-			target.indeterminate = !target.checked;
-		}
-		if (typeof local.onChange === "function") {
-			local.onChange(e);
-		}
+		return (
+			<input
+				{...rest}
+				id={inputId()}
+				type="checkbox"
+				ref={[(el) => (inputEl = el), props.ref]}
+				class={["pt-checkbox", props.class]}
+			/>
+		);
 	};
 
 	return (
-		<div class="form-control">
-			<label class="label cursor-pointer">
-				<span class="label-text">{local.label}</span>
-				<input
-					{...inputProps}
-					type="checkbox"
-					class={cn(
-						checkboxVariants({
-							variant: local.variant,
-							size: local.size,
-							error: !!local.error,
-						}),
-						local.class,
-					)}
-					onFocus={handleFocus}
-					onBlur={handleBlur}
-					onChange={handleChange}
-					ref={mergeRefs((el) => {
-						inputRef = el;
-						if (local.indeterminate) {
-							el.indeterminate = true;
-						}
-					}, local.ref)}
-				/>
-			</label>
-			{(local.helperText || local.error) && (
-				<span class="label label-text-alt text-wrap">
-					{local.error || local.helperText}
-				</span>
-			)}
-		</div>
+		<Show when={props.label || props.hint} fallback={<CheckboxControl />}>
+			<div class="pt-check-row">
+				<div class="pt-check-row__text">
+					<Show when={props.label}>
+						<label class="pt-check-row__label" for={inputId()}>
+							{props.label}
+						</label>
+					</Show>
+					<Show when={props.hint}>
+						<span class="pt-check-row__hint">{props.hint}</span>
+					</Show>
+				</div>
+				<CheckboxControl />
+			</div>
+		</Show>
 	);
 };

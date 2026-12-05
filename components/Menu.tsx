@@ -1,241 +1,133 @@
-import { type Component, type JSX, splitProps } from "solid-js";
-import { tv, type VariantProps } from "tailwind-variants";
-import { cn } from "~/utils/cn";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal, For, omit, Show } from "solid-js";
+import { clickOutside } from "~/hooks/interactions";
 
-const menuVariants = tv({
-	base: "menu",
-	variants: {
-		orientation: {
-			vertical: "menu-vertical",
-			horizontal: "menu-horizontal",
-		},
-		size: {
-			xs: "menu-xs",
-			sm: "menu-sm",
-			md: "menu-md",
-			lg: "menu-lg",
-			xl: "menu-xl",
-		},
-	},
-	defaultVariants: {
-		orientation: "vertical",
-		size: "md",
-	},
-});
-
-export interface MenuProps
-	extends JSX.HTMLAttributes<HTMLUListElement>,
-		VariantProps<typeof menuVariants> {
-	rounded?: boolean;
+export interface MenuItem {
+	id: string | number;
+	label: JSX.Element;
+	icon?: JSX.Element;
+	disabled?: boolean;
+	active?: boolean;
+	onClick?: () => void;
 }
 
-const MenuRoot: Component<MenuProps> = (props) => {
-	const [local, ulProps] = splitProps(props, [
+export interface MenuProps extends JSX.HTMLAttributes<HTMLUListElement> {
+	items?: readonly MenuItem[];
+	orientation?: "vertical" | "horizontal";
+	size?: "sm" | "md";
+	onItemSelect?: (item: MenuItem) => void;
+}
+
+export const Menu = (props: MenuProps) => {
+	const rest = omit(
+		props,
+		"items",
 		"orientation",
 		"size",
-		"rounded",
+		"onItemSelect",
 		"class",
 		"children",
-		"ref",
-	]);
+	);
 
 	return (
 		<ul
-			{...ulProps}
-			class={cn(
-				menuVariants({
-					orientation: local.orientation,
-					size: local.size,
-				}),
-				local.rounded && "rounded-box",
-				local.class,
-			)}
-			ref={local.ref}
+			{...rest}
+			role={props.role ?? "menu"}
+			class={[
+				"pt-menu",
+				props.orientation === "horizontal" ? "pt-menu--horizontal" : undefined,
+				props.size === "sm" ? "pt-menu--sm" : undefined,
+				props.class,
+			]}
 		>
-			{props.children}
+			<Show when={props.items} fallback={props.children}>
+				{(items) => (
+					<For each={items()} keyed={false}>
+						{(item) => (
+							<li class="pt-menu__item" role="none">
+								<button
+									type="button"
+									role="menuitem"
+									disabled={item().disabled}
+									class={[
+										"pt-menu__button",
+										{ "pt-menu__button--active": Boolean(item().active) },
+									]}
+									onClick={() => {
+										const current = item();
+										if (current.disabled) return;
+										current.onClick?.();
+										props.onItemSelect?.(current);
+									}}
+								>
+									<Show when={item().icon}>{item().icon}</Show>
+									<span>{item().label}</span>
+								</button>
+							</li>
+						)}
+					</For>
+				)}
+			</Show>
 		</ul>
 	);
 };
 
-export interface MenuItemProps extends JSX.HTMLAttributes<HTMLLIElement> {
-	disabled?: boolean;
-	active?: boolean;
-	focused?: boolean;
+export interface DropdownMenuProps extends JSX.HTMLAttributes<HTMLDivElement> {
+	trigger: (controls: { open: boolean; toggle: () => void }) => JSX.Element;
+	items: readonly MenuItem[];
+	align?: "start" | "end";
+	closeOnSelect?: boolean;
 }
 
-const MenuItem: Component<MenuItemProps> = (props) => {
-	const [local, liProps] = splitProps(props, [
-		"disabled",
-		"active",
-		"focused",
+export const DropdownMenu = (props: DropdownMenuProps) => {
+	const rest = omit(
+		props,
+		"trigger",
+		"items",
+		"align",
+		"closeOnSelect",
 		"class",
-		"children",
-		"ref",
-	]);
+	);
+	const [open, setOpen] = createSignal(false);
+
+	const outsideRef = clickOutside(() => setOpen(false), open);
+
+	createEffect(open, (isOpen) => {
+		if (!isOpen) return;
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "Escape") {
+				setOpen(false);
+			}
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	});
 
 	return (
-		<li
-			{...liProps}
-			class={cn(local.disabled && "menu-disabled", local.class)}
-			ref={local.ref}
-		>
-			{props.children}
-		</li>
+		<div {...rest} ref={outsideRef} class={["pt-dropdown", props.class]}>
+			{props.trigger({
+				get open() {
+					return open();
+				},
+				toggle: () => setOpen((prev) => !prev),
+			})}
+			<Show when={open()}>
+				<div
+					class={[
+						"pt-dropdown__panel",
+						props.align === "end" ? "pt-dropdown__panel--end" : undefined,
+					]}
+				>
+					<Menu
+						items={props.items}
+						onItemSelect={() => {
+							if (props.closeOnSelect ?? true) {
+								setOpen(false);
+							}
+						}}
+					/>
+				</div>
+			</Show>
+		</div>
 	);
-};
-
-export interface MenuSubItemProps
-	extends JSX.HTMLAttributes<HTMLAnchorElement> {
-	active?: boolean;
-	focused?: boolean;
-	href?: string;
-	as?: "a";
-}
-
-export interface MenuSubButtonProps
-	extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
-	active?: boolean;
-	focused?: boolean;
-	as?: "button";
-}
-
-const MenuSubItem: Component<MenuSubItemProps> = (props) => {
-	const [local, elementProps] = splitProps(props, [
-		"active",
-		"focused",
-		"href",
-		"as",
-		"class",
-		"children",
-		"ref",
-	]);
-
-	return (
-		<a
-			{...elementProps}
-			href={local.href}
-			class={cn(
-				local.active && "menu-active",
-				local.focused && "menu-focus",
-				local.class,
-			)}
-			ref={local.ref}
-		>
-			{props.children}
-		</a>
-	);
-};
-
-const MenuSubButton: Component<MenuSubButtonProps> = (props) => {
-	const [local, buttonProps] = splitProps(props, [
-		"active",
-		"focused",
-		"as",
-		"class",
-		"children",
-		"ref",
-	]);
-
-	return (
-		<button
-			{...buttonProps}
-			class={cn(
-				local.active && "menu-active",
-				local.focused && "menu-focus",
-				local.class,
-			)}
-			ref={local.ref}
-		>
-			{props.children}
-		</button>
-	);
-};
-
-export interface MenuTitleProps extends JSX.HTMLAttributes<HTMLLIElement> {
-	disabled?: boolean;
-}
-
-const MenuTitle: Component<MenuTitleProps> = (props) => {
-	const [local, liProps] = splitProps(props, [
-		"disabled",
-		"class",
-		"children",
-		"ref",
-	]);
-
-	return (
-		<li
-			{...liProps}
-			class={cn("menu-title", local.disabled && "disabled", local.class)}
-			ref={local.ref}
-		>
-			{props.children}
-		</li>
-	);
-};
-
-export interface MenuDropdownProps
-	extends JSX.HTMLAttributes<HTMLUListElement> {
-	show?: boolean;
-}
-
-const MenuDropdown: Component<MenuDropdownProps> = (props) => {
-	const [local, ulProps] = splitProps(props, [
-		"show",
-		"class",
-		"children",
-		"ref",
-	]);
-
-	return (
-		<ul
-			{...ulProps}
-			class={cn(
-				"menu-dropdown",
-				local.show && "menu-dropdown-show",
-				local.class,
-			)}
-			ref={local.ref}
-		>
-			{props.children}
-		</ul>
-	);
-};
-
-export interface MenuDropdownToggleProps
-	extends JSX.HTMLAttributes<HTMLButtonElement> {
-	show?: boolean;
-}
-
-const MenuDropdownToggle: Component<MenuDropdownToggleProps> = (props) => {
-	const [local, buttonProps] = splitProps(props, [
-		"show",
-		"class",
-		"children",
-		"ref",
-	]);
-
-	return (
-		<button
-			{...buttonProps}
-			class={cn(
-				"menu-dropdown-toggle",
-				local.show && "menu-dropdown-show",
-				local.class,
-			)}
-			ref={local.ref}
-		>
-			{props.children}
-		</button>
-	);
-};
-
-export const Menu = {
-	Root: MenuRoot,
-	Item: MenuItem,
-	SubItem: MenuSubItem,
-	SubButton: MenuSubButton,
-	Title: MenuTitle,
-	Dropdown: MenuDropdown,
-	DropdownToggle: MenuDropdownToggle,
 };

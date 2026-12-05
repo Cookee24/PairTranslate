@@ -1,0 +1,177 @@
+@layer components {
+	.pt-dict {
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-3);
+	}
+
+	.pt-dict__topbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--pt-space-2);
+		flex-wrap: wrap;
+	}
+
+	.pt-dict__head {
+		display: flex;
+		align-items: baseline;
+		gap: var(--pt-space-2);
+		flex-wrap: wrap;
+	}
+
+	.pt-dict__headword {
+		font-family: var(--pt-font-serif);
+		font-size: var(--pt-text-xl);
+		font-weight: 600;
+		color: var(--pt-ink);
+		line-height: var(--pt-leading-tight);
+	}
+
+	.pt-dict__phonetic {
+		font-family: var(--pt-font-mono);
+		font-size: var(--pt-text-xs);
+		color: var(--pt-ink-secondary);
+		background-color: var(--pt-bg-subtle);
+		border: 1px solid var(--pt-border-subtle);
+		border-radius: var(--pt-radius-xs);
+		padding: 1px 6px;
+	}
+
+	.pt-dict__audio-list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-1);
+	}
+
+	.pt-dict__audio-item {
+		display: flex;
+		align-items: center;
+		gap: var(--pt-space-2);
+		padding: var(--pt-space-1) var(--pt-space-2);
+		border-radius: var(--pt-radius-sm);
+		background-color: var(--pt-bg-subtle);
+	}
+
+	.pt-dict__audio-meta {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--pt-space-2);
+	}
+
+	.pt-dict__source-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--pt-space-1);
+	}
+
+	.pt-dict__source-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 8px;
+		border-radius: var(--pt-radius-pill);
+		border: 1px solid var(--pt-border);
+		font-size: var(--pt-text-xs);
+		color: var(--pt-ink-secondary);
+		transition:
+			border-color var(--pt-duration-fast) var(--pt-ease-out),
+			color var(--pt-duration-fast) var(--pt-ease-out);
+	}
+
+	.pt-dict__source-link:hover {
+		border-color: var(--pt-accent-border);
+		color: var(--pt-accent);
+	}
+
+	.pt-dict__meanings-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--pt-space-2);
+		padding: var(--pt-space-2);
+		border-radius: var(--pt-radius-sm);
+		background-color: var(--pt-bg-subtle);
+	}
+
+	.pt-dict__meanings-label {
+		font-size: var(--pt-text-xs);
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--pt-ink-secondary);
+	}
+
+	.pt-dict__meaning-block {
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-2);
+		padding: var(--pt-space-2) 0;
+		border-bottom: 1px solid var(--pt-border-subtle);
+	}
+
+	.pt-dict__meaning-block:last-child {
+		border-bottom: 0;
+	}
+
+	.pt-dict__pos {
+		display: flex;
+		align-items: baseline;
+		gap: var(--pt-space-2);
+	}
+
+	.pt-dict__pos-name {
+		font-size: var(--pt-text-xs);
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--pt-accent);
+	}
+
+	.pt-dict__pos-count {
+		font-size: var(--pt-text-xs);
+		color: var(--pt-ink-muted);
+	}
+
+	.pt-dict__defs {
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-2);
+		padding-left: var(--pt-space-3);
+	}
+
+	.pt-dict__def-item {
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-1);
+		font-size: var(--pt-text-sm);
+		color: var(--pt-ink);
+	}
+
+	.pt-dict__example {
+		font-size: var(--pt-text-xs);
+		font-style: italic;
+		color: var(--pt-ink-secondary);
+		padding-left: var(--pt-space-2);
+		border-left: 2px solid var(--pt-border-strong);
+	}
+
+	.pt-dict__chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--pt-space-1);
+	}
+
+	.pt-dict__translated-box {
+		padding: var(--pt-space-3);
+		border-radius: var(--pt-radius-sm);
+		background-color: var(--pt-accent-soft);
+		border: 1px solid var(--pt-accent-border);
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-2);
+	}
+}

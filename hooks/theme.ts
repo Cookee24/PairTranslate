@@ -1,28 +1,54 @@
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+} from "solid-js";
 import { useSettings } from "~/hooks/settings";
 
-export const createTheme = (): (() => "light" | "dark" | "system" | string) => {
-	const { settings } = useSettings();
+export type ResolvedTheme = "light" | "dark";
+export type ThemePreference = "light" | "dark" | "system";
 
-	const [systemTheme, setSystemTheme] = createSignal<"light" | "dark">("light");
+export const createTheme = (
+	themePreference?: () => ThemePreference,
+	win: Pick<Window, "matchMedia"> | undefined = typeof window !== "undefined"
+		? window
+		: undefined,
+): Accessor<ResolvedTheme> => {
+	const getPreference =
+		themePreference ??
+		(() => {
+			const { settings } = useSettings();
+			return () => settings.general.theme;
+		})();
 
-	createEffect(() => {
-		const current = settings.basic.theme;
+	const readSystemDark = () =>
+		typeof win?.matchMedia === "function"
+			? win.matchMedia("(prefers-color-scheme: dark)").matches
+			: false;
 
-		if (current === "system") {
-			const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+	const [systemTheme, setSystemTheme] = createSignal<ResolvedTheme>(
+		readSystemDark() ? "dark" : "light",
+	);
+
+	createEffect(
+		() => getPreference() === "system",
+		(isSystem) => {
+			if (!isSystem || typeof win?.matchMedia !== "function") return;
+			const mediaQuery = win.matchMedia("(prefers-color-scheme: dark)");
 			const updateSystemTheme = (e: MediaQueryListEvent | MediaQueryList) => {
 				setSystemTheme(e.matches ? "dark" : "light");
 			};
 			updateSystemTheme(mediaQuery);
 			mediaQuery.addEventListener("change", updateSystemTheme);
-			onCleanup(() =>
-				mediaQuery.removeEventListener("change", updateSystemTheme),
-			);
-		} else {
-			setSystemTheme(current);
-		}
-	});
+			return () => {
+				mediaQuery.removeEventListener("change", updateSystemTheme);
+			};
+		},
+	);
 
-	return systemTheme;
+	return createMemo(() => {
+		const pref = getPreference();
+		return pref === "system" ? systemTheme() : pref;
+	});
 };

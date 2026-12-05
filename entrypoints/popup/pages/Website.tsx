@@ -1,118 +1,123 @@
-import { CheckCheck, Link, Plus, Trash2 } from "lucide-solid";
-import { createEffect, createSignal, on, Show, untrack } from "solid-js";
-import { reconcile } from "solid-js/store";
+import { Globe, Plus, Trash2 } from "@lucide/solid";
+import { createMemo, Show } from "solid-js";
 import { Button } from "~/components/Button";
+import { EmptyState } from "~/components/Card";
+import { Tooltip } from "~/components/Tooltip";
 import { WebsiteRuleEditor } from "~/components/website-rule/Editor";
 import { useSettings } from "~/hooks/settings";
+import { matchWebsiteRule } from "~/utils/domain-matcher";
 import { t } from "~/utils/i18n";
-import type { WebsiteRuleSettings } from "~/utils/settings";
-import { getCurrentDomain } from "../get-current";
 
-export default () => {
-	const { settings, setSettings } = useSettings();
-	const [domain, setDomain] = createSignal<string>();
-	const [rule, setRule] = createSignal<WebsiteRuleSettings | undefined>(
-		undefined,
-		{ equals: false },
-	);
-	const [idx, setIdx] = createSignal<number | null>(null);
+interface WebsiteProps {
+	domain: string;
+}
 
-	getCurrentDomain().then((hostname) => setDomain(hostname));
+const buildDefaultPattern = (domain: string): string => {
+	if (!domain) return "";
+	const parts = domain.split(".");
+	if (parts.length > 2) {
+		return `*.${parts.slice(-2).join(".")}`;
+	}
+	return domain;
+};
 
-	createEffect(
-		on(
-			() => domain(),
-			async (domain) => {
-				if (!domain) return;
+export default (props: WebsiteProps) => {
+	const { settings, updateSettings } = useSettings();
 
-				const idx = await window.rpc.matchWebsiteRule(domain);
-				if (idx !== null) {
-					setRule(settings.websiteRules[idx]);
-					setIdx(idx);
-				} else {
-					const patterns: string[] = [];
-					const domainParts = domain.split(".");
-					switch (domainParts.length) {
-						case 0:
-							break;
-						case 1:
-							patterns.push(domain);
-							break;
-						case 2:
-							patterns.push(domain);
-							patterns.push(`*.${domain}`);
-							break;
-						default:
-							patterns.push(domain);
-							patterns.push(`*.${domainParts.slice(1).join(".")}`);
-							break;
-					}
+	const matchedIndex = createMemo(() => {
+		if (!props.domain) return null;
+		return matchWebsiteRule(settings.websiteRules, props.domain);
+	});
 
-					setRule({
-						urlPatterns: patterns,
-					});
-				}
-			},
-			{ defer: true },
-		),
-	);
+	const handleAddRule = () => {
+		const pattern = buildDefaultPattern(props.domain);
+		updateSettings((draft) => {
+			draft.websiteRules.push({
+				urlPatterns: pattern ? [pattern] : [],
+			});
+		});
+	};
 
-	createEffect(
-		on(
-			[rule, idx],
-			([r, i]) => {
-				if (r && i !== null) {
-					setSettings("websiteRules", i, reconcile(r));
-				}
-			},
-			{ defer: true },
-		),
-	);
+	const handleDeleteRule = () => {
+		const idx = matchedIndex();
+		if (idx === null) return;
+		updateSettings((draft) => {
+			draft.websiteRules.splice(idx, 1);
+		});
+	};
 
 	return (
-		<>
-			<div class="w-full p-4 flex items-center gap-2">
-				<Link size={16} />
-				<span class="font-mono overflow-clip">{domain()}</span>
-				<Button
-					class="tooltip tooltip-left ml-auto"
-					variant="success"
-					size="xs"
-					data-tip={t("websiteRule.addRule")}
-					onClick={() => {
-						if (idx() !== null) return;
-						const newIdx = settings.websiteRules.length;
-						const rule_ = rule();
-						if (!rule_) return;
+		<div class="pt-stack">
+			<div class="pt-popup-domain-bar">
+				<span class="pt-popup-domain-bar__host">
+					<Globe size={14} strokeWidth={1.75} aria-hidden="true" />
+					<span class="pt-truncate">{props.domain || "—"}</span>
+				</span>
 
-						setSettings("websiteRules", newIdx, rule_);
-						setIdx(newIdx);
-					}}
-					disabled={idx() !== null}
+				<Show
+					when={matchedIndex() !== null}
+					fallback={
+						<Tooltip tip={t("websiteRule.addRule")} position="left">
+							<Button
+								size="xs"
+								variant="primary"
+								iconOnly
+								aria-label={t("websiteRule.addRule")}
+								onClick={handleAddRule}
+							>
+								<Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+							</Button>
+						</Tooltip>
+					}
 				>
-					{idx() === null ? <Plus size={16} /> : <CheckCheck size={16} />}
-				</Button>
-				<Button
-					class="tooltip tooltip-left"
-					variant="warning"
-					size="xs"
-					data-tip={t("websiteRule.deleteRule")}
-					onClick={() => {
-						const idx_ = idx();
-						if (idx_ === null) return;
-						setSettings("websiteRules", (prev) =>
-							prev.filter((_, i) => i !== idx_),
-						);
-						setIdx(null);
-					}}
-					disabled={idx() === null}
-				>
-					<Trash2 size={16} />
-				</Button>
+					<Tooltip tip={t("websiteRule.deleteRule")} position="left">
+						<Button
+							size="xs"
+							variant="danger"
+							iconOnly
+							aria-label={t("websiteRule.deleteRule")}
+							onClick={handleDeleteRule}
+						>
+							<Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+						</Button>
+					</Tooltip>
+				</Show>
 			</div>
-			<Show when={rule()}>
-				{(r) => <WebsiteRuleEditor s={untrack(r)} onChange={setRule} />}
+
+			<Show
+				when={(() => {
+					const idx = matchedIndex();
+					return idx !== null ? { idx } : undefined;
+				})()}
+				fallback={
+					<EmptyState
+						icon={<Globe size={24} strokeWidth={1.75} aria-hidden="true" />}
+						title={t("options.websiteRules.noRulesConfigured")}
+						description={t("options.websiteRules.noRulesDesc")}
+						action={
+							<Button variant="primary" size="sm" onClick={handleAddRule}>
+								<Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+								<span>{t("websiteRule.addRule")}</span>
+							</Button>
+						}
+					/>
+				}
+			>
+				{(entry) => (
+					<Show when={settings.websiteRules[entry().idx]}>
+						{(rule) => (
+							<WebsiteRuleEditor
+								s={rule()}
+								onSave={(updated) => {
+									updateSettings((draft) => {
+										draft.websiteRules[entry().idx] = updated;
+									});
+								}}
+							/>
+						)}
+					</Show>
+				)}
 			</Show>
-		</>
+		</div>
 	);
 };

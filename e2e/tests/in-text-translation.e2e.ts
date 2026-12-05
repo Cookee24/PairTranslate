@@ -163,36 +163,58 @@ test.describe("In-text page translation", () => {
 		mockServer.setDelayMs(0);
 		setMockRevision(2);
 
-		const p1Icon = page
-			.locator("#p1 [data-pt-container] > span:not([data-pt-translation-text])")
-			.first();
-		const hoverIcon = async () => {
-			await page.mouse.move(10, 10);
-			const box = await p1Icon.boundingBox();
-			expect(box).not.toBeNull();
-			if (!box) return;
-			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		const p1Text = page.locator("#p1 [data-pt-translation-text]");
+		const p1Icon = page.locator("#p1 [data-pt-translation-icon]");
+		await expect(p1Icon).toBeHidden();
+
+		const retryBtn = overlayContainer(page).getByRole("button", {
+			name: t("common.retry"),
+		});
+		const deleteBtn = overlayContainer(page).getByRole("button", {
+			name: t("common.delete"),
+		});
+
+		const getFirstTextPoint = async () => {
+			return await p1Text.evaluate((el) => {
+				const rects = el.getClientRects();
+				const rect = rects[rects.length - 1] ?? el.getBoundingClientRect();
+				return {
+					x: rect.left + rect.width / 2,
+					y: rect.top + rect.height / 2,
+				};
+			});
 		};
 
-		await hoverIcon();
+		const revealAndHoverIcon = async () => {
+			await page.mouse.move(10, 10);
+			const pt = await getFirstTextPoint();
+			await page.mouse.move(pt.x, pt.y);
+			await expect(p1Icon).toBeVisible();
+			await expect(retryBtn).toBeHidden();
 
-		const retryBtn = overlayContainer(page).locator(
-			`[data-tip="${t("common.retry")}"]`,
-		);
+			const iconBox = await p1Icon.boundingBox();
+			expect(iconBox).not.toBeNull();
+			if (!iconBox) return;
+			await page.mouse.move(
+				iconBox.x + iconBox.width / 2,
+				iconBox.y + iconBox.height / 2,
+			);
+		};
+
+		await revealAndHoverIcon();
+
 		await expect(retryBtn).toBeVisible();
 		await retryBtn.click();
 		await page.mouse.move(10, 10);
 		await expect(retryBtn).toBeHidden();
+		await expect(p1Icon).toBeHidden();
 
 		await expect(page.locator("#p1 [data-pt-translation-text]")).toContainText(
 			"[MS#2:",
 		);
 
 		// Hover again and delete only #p1 translation
-		await hoverIcon();
-		const deleteBtn = overlayContainer(page).locator(
-			`[data-tip="${t("common.delete")}"]`,
-		);
+		await revealAndHoverIcon();
 		await expect(deleteBtn).toBeVisible();
 		await deleteBtn.click();
 		await page.mouse.move(10, 10);
@@ -207,7 +229,7 @@ test.describe("In-text page translation", () => {
 		seedSettings,
 	}) => {
 		await seedSettings({
-			basic: {
+			general: {
 				translationStyle: {
 					bold: true,
 					italic: true,
@@ -239,5 +261,51 @@ test.describe("In-text page translation", () => {
 		expect(computed.fontStyle).toBe("italic");
 		expect(computed.textDecorationLine).toContain("underline");
 		expect(computed.backgroundColor).toBe("rgba(255, 101, 159, 0.25)");
+	});
+});
+
+test.describe("In-text page translation (touch)", () => {
+	test.use({ hasTouch: true });
+
+	test("touch tap on translated text reveals trailing icon and tapping icon opens action menu", async ({
+		context,
+		mockServer,
+		t,
+	}) => {
+		const page = await context.newPage();
+		await page.goto(`${mockServer.url}/pages/article.html`);
+		await waitForContentReady(page);
+
+		await page.locator("#title").click();
+		await page.keyboard.press("Alt+T");
+		await expect(translationTexts(page)).toHaveCount(3);
+
+		const p1Text = page.locator("#p1 [data-pt-translation-text]");
+		const p1Icon = page.locator("#p1 [data-pt-translation-icon]");
+		const copyBtn = overlayContainer(page).getByRole("button", {
+			name: t("actions.copyAsMarkdown"),
+		});
+
+		await expect(p1Icon).toBeHidden();
+		await expect(copyBtn).toBeHidden();
+
+		const pt = await p1Text.evaluate((el) => {
+			const rects = el.getClientRects();
+			const rect = rects[rects.length - 1] ?? el.getBoundingClientRect();
+			return {
+				x: rect.left + rect.width / 2,
+				y: rect.top + rect.height / 2,
+			};
+		});
+		await page.touchscreen.tap(pt.x, pt.y);
+		await expect(p1Icon).toBeVisible();
+		await expect(copyBtn).toBeHidden();
+
+		await p1Icon.tap();
+		await expect(copyBtn).toBeVisible();
+
+		await page.locator("#title").tap();
+		await expect(copyBtn).toBeHidden();
+		await expect(p1Icon).toBeHidden();
 	});
 });

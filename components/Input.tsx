@@ -1,88 +1,92 @@
-import { type Component, type JSX, splitProps } from "solid-js";
-import { tv, type VariantProps } from "tailwind-variants";
-import { cn } from "~/utils/cn";
+import type { JSX } from "@solidjs/web";
+import { omit, Show } from "solid-js";
 
-const inputVariants = tv({
-	base: "input",
-	variants: {
-		variant: {
-			neutral: "input-neutral",
-			primary: "input-primary",
-			secondary: "input-secondary",
-			accent: "input-accent",
-			info: "input-info",
-			success: "input-success",
-			warning: "input-warning",
-			error: "input-error",
-			ghost: "input-ghost",
-		},
-		size: {
-			xl: "input-xl",
-			lg: "input-lg",
-			md: "input-md",
-			sm: "input-sm",
-			xs: "input-xs",
-		},
-		error: {
-			true: "input-error",
-		},
-	},
-	defaultVariants: {
-		variant: "neutral",
-		size: "md",
-	},
-});
+export type InputSize = "xs" | "sm" | "md" | "lg";
 
 export interface InputProps
-	extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "size">,
-		VariantProps<typeof inputVariants> {
-	label?: string;
-	helperText?: string;
+	extends Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "size"> {
+	size?: InputSize;
+	error?: boolean;
+	icon?: JSX.Element;
+	suffix?: JSX.Element;
+	wrapperClass?: string;
 }
 
-export const Input: Component<InputProps> = (props) => {
-	const [local, inputProps] = splitProps(props, [
+export const Input = (props: InputProps) => {
+	const rest = omit(
+		props,
 		"size",
-		"variant",
-		"label",
-		"helperText",
 		"error",
+		"icon",
+		"suffix",
 		"class",
-	]);
-
-	const InputElement = () => (
-		<input
-			{...inputProps}
-			class={cn(
-				inputVariants({
-					variant: local.variant,
-					size: local.size,
-					error: !!local.error,
-				}),
-				local.class,
-			)}
-		/>
+		"wrapperClass",
+		"disabled",
+		"aria-invalid",
 	);
 
-	if (local.label || local.helperText || local.error) {
-		return (
-			<div class="form-control w-full">
-				{local.label && (
-					<div class="label">
-						<span class="label-text">{local.label}</span>
-					</div>
-				)}
-				<InputElement />
-				{(local.helperText || local.error) && (
-					<div class="label">
-						<span class={`label-text-alt ${local.error ? "text-error" : ""}`}>
-							{local.error || local.helperText}
-						</span>
-					</div>
-				)}
+	return (
+		<Show
+			when={Boolean(props.icon || props.suffix)}
+			fallback={
+				<input
+					{...rest}
+					disabled={props.disabled}
+					aria-invalid={props.error ? "true" : props["aria-invalid"]}
+					class={[
+						"pt-input",
+						"pt-input--standalone",
+						props.size && props.size !== "md"
+							? `pt-input--${props.size}`
+							: undefined,
+						props.class,
+					]}
+				/>
+			}
+		>
+			<div
+				class={[
+					"pt-input-wrap",
+					props.size && props.size !== "md"
+						? `pt-input-wrap--${props.size}`
+						: undefined,
+					{
+						"pt-input-wrap--invalid": Boolean(props.error),
+						"pt-input-wrap--disabled": Boolean(props.disabled),
+					},
+					props.wrapperClass,
+					props.class,
+				]}
+			>
+				<Show when={props.icon}>
+					<span class="pt-input-wrap__icon">{props.icon}</span>
+				</Show>
+				<input
+					{...rest}
+					disabled={props.disabled}
+					aria-invalid={props.error ? "true" : props["aria-invalid"]}
+					class="pt-input"
+				/>
+				<Show when={props.suffix}>
+					<span class="pt-input-wrap__suffix">{props.suffix}</span>
+				</Show>
 			</div>
-		);
-	}
+		</Show>
+	);
+};
 
-	return <InputElement />;
+export interface TextareaProps
+	extends JSX.TextareaHTMLAttributes<HTMLTextAreaElement> {
+	error?: boolean;
+}
+
+export const Textarea = (props: TextareaProps) => {
+	const rest = omit(props, "error", "class", "aria-invalid");
+	return (
+		<textarea
+			{...rest}
+			aria-invalid={props.error ? "true" : props["aria-invalid"]}
+			class={["pt-textarea", props.class]}
+		/>
+	);
 };

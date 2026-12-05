@@ -1,4 +1,4 @@
-import { onCleanup } from "solid-js";
+import { getOwner, onCleanup } from "solid-js";
 
 export function createNodeObserver() {
 	let callbacks = new WeakMap<
@@ -58,6 +58,7 @@ export function createNodeObserver() {
 		else callbacks.set(element, [callback]);
 		intersectionObserver.observe(element);
 	};
+
 	const listenRemove = (node: Node, callback: () => void) => {
 		const element = node instanceof Element ? node : node.parentElement;
 		if (!element) {
@@ -70,11 +71,15 @@ export function createNodeObserver() {
 		else callbacks.set(element, [(r) => !r && callback()]);
 	};
 
-	onCleanup(() => {
+	const disconnect = () => {
 		intersectionObserver.disconnect();
 		mutationObserver.disconnect();
 		callbacks = new WeakMap();
-	});
+	};
 
-	return [listenIntersectionOrRemove, listenRemove] as const;
+	if (getOwner()) {
+		onCleanup(disconnect);
+	}
+
+	return [listenIntersectionOrRemove, listenRemove, disconnect] as const;
 }

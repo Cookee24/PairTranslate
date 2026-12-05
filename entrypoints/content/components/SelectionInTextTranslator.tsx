@@ -1,43 +1,40 @@
-import { createSignal, onCleanup } from "solid-js";
-import { animateBlink } from "~/hooks/animation";
+import { createSignal } from "solid-js";
+import { blinkHighlight } from "~/hooks/interactions";
 import type { DOMSection } from "~/utils/parser/types";
 import { BatchInTextTranslation } from "../native-components/InTextTranslate";
 import ModifierFloat from "./ModifierFloat";
 import TripleTouch from "./TripleTouch";
 
 export default () => {
-	const [set, setSet] = createSignal(new Set<DOMSection>(), { equals: false });
+	const [sections, setSections] = createSignal<DOMSection[]>([]);
 
-	onCleanup(() => {
-		setSet(new Set<DOMSection>());
-	});
+	const handleSelect = (incoming: DOMSection[]) => {
+		if (incoming.length === 0) return;
 
-	const onSelection = (sections: DOMSection[]) => {
-		setSet((prev) => {
-			sections.forEach(prev.add, prev);
-			sections.forEach((node) => {
-				const el = node[0].parentElement;
-				try {
-					el && animateBlink(el);
-				} catch {}
-			});
-			return prev;
+		setSections((prev) => {
+			const next = [...prev];
+			for (const sec of incoming) {
+				if (!next.some((s) => s[0] === sec[0] && s[1] === sec[1])) {
+					next.push(sec);
+					const el = sec[0] instanceof Element ? sec[0] : sec[0].parentElement;
+					if (el) {
+						blinkHighlight(el);
+					}
+				}
+			}
+			return next;
 		});
+	};
+
+	const handleDelete = (target: DOMSection) => {
+		setSections((prev) => prev.filter((item) => item !== target));
 	};
 
 	return (
 		<>
-			<BatchInTextTranslation
-				sections={set()}
-				onDelete={(element) =>
-					setSet((prev) => {
-						prev.delete(element);
-						return prev;
-					})
-				}
-			/>
-			<ModifierFloat onSelection={onSelection} />
-			<TripleTouch onSelection={onSelection} />
+			<ModifierFloat onSelect={handleSelect} />
+			<TripleTouch onSelect={handleSelect} />
+			<BatchInTextTranslation sections={sections()} onDelete={handleDelete} />
 		</>
 	);
 };

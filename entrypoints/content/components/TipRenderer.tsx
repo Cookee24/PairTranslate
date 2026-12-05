@@ -1,22 +1,46 @@
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import { useSettings } from "~/hooks/settings";
 import { selectionListener } from "../selection";
 import type { SelectEvent } from "../types";
 import Tip from "./Tip";
 
 export default () => {
-	const [selectEvent, setSelectionEvent] = createSignal<SelectEvent>();
 	const { settings } = useSettings();
+	const [selectEvent, setSelectionEvent] = createSignal<SelectEvent>();
 
-	createEffect(async () => {
-		if (settings.basic.enabled && settings.basic.selectionPopupEnabled) {
-			const listener = selectionListener();
-			onCleanup(() => listener.return());
-			for await (const event of listener) {
-				setSelectionEvent(event);
+	createEffect(
+		() =>
+			settings.general.enabled && settings.interactions.selectionPopupEnabled,
+		(active) => {
+			if (!active) {
+				setSelectionEvent(undefined);
+				return;
 			}
-		}
-	});
 
-	return <Tip event={selectEvent()} />;
+			const listener = selectionListener();
+			let cancelled = false;
+
+			void (async () => {
+				try {
+					for await (const event of listener) {
+						if (cancelled) break;
+						setSelectionEvent(event);
+					}
+				} catch (error) {
+					if (!cancelled) {
+						console.debug("Selection listener stopped:", error);
+					}
+				}
+			})();
+
+			return () => {
+				cancelled = true;
+				void listener.return?.();
+			};
+		},
+	);
+
+	return (
+		<Tip event={selectEvent()} onDismiss={() => setSelectionEvent(undefined)} />
+	);
 };

@@ -1,6 +1,6 @@
-import { onCleanup } from "solid-js";
+import { getOwner, onCleanup } from "solid-js";
 
-export function createIdleDebounce(fn: () => void, delay: number = 200) {
+export function createIdleDebounce(fn: () => void, delay = 200): () => void {
 	let timeoutId: ReturnType<typeof setTimeout> | null = null;
 	let idleId: number | null = null;
 	let rafId: number | null = null;
@@ -18,20 +18,32 @@ export function createIdleDebounce(fn: () => void, delay: number = 200) {
 		}
 	}, delay);
 
-	onCleanup(() => {
+	const cancel = () => {
 		if (timeoutId) clearTimeout(timeoutId);
-		if (idleId && typeof cancelIdleCallback !== "undefined")
+		if (idleId && typeof cancelIdleCallback !== "undefined") {
 			cancelIdleCallback(idleId);
+		}
 		if (rafId) cancelAnimationFrame(rafId);
 
 		timeoutId = null;
 		idleId = null;
 		rafId = null;
-	});
+	};
+
+	if (getOwner()) {
+		onCleanup(cancel);
+	}
+
+	return cancel;
 }
 
-export function createRequestAnimationFrame(fn: () => void) {
+export function createRequestAnimationFrame(fn: () => void): () => void {
 	const rafId = requestAnimationFrame(fn);
+	const cancel = () => cancelAnimationFrame(rafId);
 
-	onCleanup(() => cancelAnimationFrame(rafId));
+	if (getOwner()) {
+		onCleanup(cancel);
+	}
+
+	return cancel;
 }

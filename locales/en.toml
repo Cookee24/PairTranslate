@@ -5,19 +5,21 @@ description = "A browser extension for side-by-side translation of web pages"
 # Navigation
 
 [nav]
-basic = "Basic Settings"
-translation = "Translation Services"
-flowControl = "Flow Control"
-llmServices = "LLM Services"
-traditionalServices = "Traditional Translation"
+general = "General & Appearance"
+translation = "Translation & Models"
+interactions = "Interactions & Shortcuts"
+services = "Translation Services"
 websiteRules = "Website Rules"
-advanced = "Advanced Settings"
-about = "About"
+system = "Data & About"
 website = "Website"
 
 [popup.navigation]
 openOptions = "More settings"
 openTranslatorWindow = "Open translator pop-up"
+
+[popup.tabs]
+global = "Global"
+website = "This Site"
 
 [translatorWindow]
 [translatorWindow.title]
@@ -36,6 +38,7 @@ result = "Translations appear here"
 title = "Translation History"
 clear = "Clear history"
 empty = "No translations saved yet"
+toggle = "Toggle history"
 
 [translatorWindow.errors]
 emptyInput = "Enter text to translate first"
@@ -50,6 +53,16 @@ toggleMarkdown = "Toggle Markdown rendering"
 
 [translatorWindow.messages]
 copyFailed = "Copy failed"
+copied = "Copied"
+
+[translatorWindow.status]
+ready = "Ready"
+streaming = "Streaming"
+
+[translatorWindow.labels]
+charCount = "$1 chars"
+source = "Source"
+translation = "Translation"
 
 # Common UI Elements
 
@@ -61,6 +74,7 @@ edit = "Edit"
 delete = "Delete"
 close = "Close"
 loading = "Loading..."
+saving = "Saving..."
 processing = "Processing..."
 enabled = "Enabled"
 disabled = "Disabled"
@@ -90,6 +104,8 @@ globalDefault = "Global Default"
 resetSection = "Reset section"
 yes = "Yes"
 no = "No"
+openMenu = "Open menu"
+closeMenu = "Close menu"
 
 [popup.domainTimer]
 keepUntil = "Keep translation enabled until"
@@ -101,6 +117,7 @@ untilClose = "Until the browser closes"
 closeBrowser = "Close the browser"
 afterMinutes = "In $1 min"
 afterHours = "In $1 hr"
+clear = "Clear timer"
 
 [migrationError]
 title = "Settings need to be reset"
@@ -115,8 +132,38 @@ resetFailed = "Failed to reset settings. Please try again."
 title = "Settings"
 sectionResetConfirm = "Reset this section to its default values?"
 
+[settings.general]
+title = "General & Appearance"
+description = "Control extension activation, theme, progress indicator, and translation text appearance."
+statusCardTitle = "Extension Status"
+statusCardDesc = "Master switch to enable or disable PairTranslate across web pages."
+appearanceCardTitle = "Appearance & Feedback"
+appearanceCardDesc = "Customize interface theme and in-page translation progress indicators."
+
+[settings.interactions]
+title = "Interactions & Shortcuts"
+description = "Configure floating ball, selection menu, in-page triggers, input translation, and shortcuts."
+floatingBallCardTitle = "Floating Ball"
+floatingBallCardDesc = "Quick-toggle button anchored to the side of web pages."
+selectionCardTitle = "Selection & Popup"
+selectionCardDesc = "Control what appears when selecting text or holding a modifier key."
+triggersCardTitle = "In-Page & Input Triggers"
+triggersCardDesc = "Manage input field translation."
+shortcutsCardTitle = "Keyboard Shortcuts"
+shortcutsCardDesc = "Set up keyboard triggers for page and input field translation."
+
+[settings.servicesPage]
+title = "Translation Services & Flow Control"
+description = "Configure LLM providers, traditional APIs, and global rate-limit or cache settings."
+
+[settings.system]
+title = "Data & About"
+description = "Manage translation cache, configuration backup/reset, and extension information."
+cacheHint = "Cached translations are stored locally in your browser."
+
 [settings.basic]
 title = "Basic Settings"
+description = "Manage extension activation, theme, floating ball, shortcuts, and interactions."
 enableExtension = "Enable Extension"
 enableExtensionDesc = "Enable or disable the translation extension"
 theme = "Theme"
@@ -159,6 +206,7 @@ openTranslatorPopup = "Open translator popup"
 
 [settings.advanced]
 title = "Advanced Settings"
+description = "Manage translation cache, backup import and export, and configuration reset."
 cleanCache = "Clean Cache"
 cleanCacheDesc = "Clear all translation cache data. This may temporarily slow down translations as the cache rebuilds."
 clearingCache = "Clearing..."
@@ -187,6 +235,7 @@ backupRestoreDesc = "Export, import, or reset your settings."
 
 [settings.translation]
 title = "Translation Settings"
+description = "Choose default languages, display mode, and translation models."
 concurrentRequests = "Concurrent Requests"
 concurrentRequestsDesc = "Number of simultaneous translation requests"
 cacheSize = "Cache Size"
@@ -195,6 +244,14 @@ maxBatchSize = "Max Batch Size"
 maxBatchSizeDesc = "Maximum number of texts to translate in a single batch"
 sourceLanguage = "Source Language"
 targetLanguage = "Target Language"
+inputTargetLanguage = "Input Translation Target Language"
+inputTargetLanguageDesc = "Default target language when translating text inside input boxes."
+languagesCardTitle = "Default Languages"
+languagesCardDesc = "Set default source and target languages for web page and input translation."
+behaviorCardTitle = "Display Mode & Scope"
+behaviorCardDesc = "Choose how translations are inserted and which page elements are translated."
+modelsCardTitle = "Model Assignments"
+modelsCardDesc = "Assign a translation or explanation service for each scenario."
 autoDetect = "Auto Detect"
 noModel = "No Model"
 translationMode = "Translation Mode"
@@ -222,8 +279,6 @@ filterInteractive = "Filter Interactive Elements"
 filterInteractiveDesc = "Skip interactive elements like buttons, headers, navigation, and footers to avoid unwanted translations"
 translateFullPage = "Translation Scope"
 translateFullPageDesc = "When checked, translate entire page content; when unchecked, only translate visible content"
-inTextTranslateIcon = "Show in-text translation icon"
-inTextTranslateIconDesc = "Show the translation icon before each translated paragraph"
 selectionTranslateEnabled = "$1 + mouse click/drag to translate"
 selectionTranslateHintSuffix = "+ mouse click/drag to translate"
 [settings.flowControl]
@@ -248,6 +303,7 @@ reset = "Reset fields"
 
 [settings.llmServices]
 title = "LLM Services"
+description = "Configure OpenAI, Anthropic, Gemini, and compatible language model endpoints."
 addService = "Add Service"
 editService = "Edit Service"
 deleteService = "Delete Service"
@@ -296,6 +352,7 @@ gemini = "Google Gemini"
 
 [settings.traditionalServices]
 title = "Traditional Translation Services"
+description = "Configure traditional translation APIs and browser built-in translation."
 addService = "Add Service"
 editService = "Edit Service"
 deleteService = "Delete Service"
@@ -368,6 +425,13 @@ deepl = "DeepL"
 deeplx = "DeepLX"
 browser = "Browser Built-in"
 
+[options.nav]
+openMenu = "Open navigation menu"
+closeMenu = "Close navigation menu"
+groupPreferences = "Preferences"
+groupEngines = "Engines & Rules"
+groupSystem = "System"
+
 [options.websiteRules]
 title = "Website Rules"
 description = "Configure translation rules for specific websites"
@@ -386,6 +450,7 @@ discardChanges = "Discard Changes"
 
 [settings.about]
 title = "About PairTranslate"
+descriptionTextSummary = "Version information, capabilities, project links, and third-party notices."
 version = "Version"
 description = "Description"
 descriptionText = """
@@ -431,6 +496,11 @@ contextMean = "Context meaning"
 mean = "Meaning"
 fetchModels = "Fetch Models"
 copyAsMarkdown = "Copy as Markdown"
+pin = "Pin popup"
+unpin = "Unpin popup"
+playAudio = "Play pronunciation"
+stopAudio = "Stop pronunciation"
+translationActions = "Translation actions"
 
 [dictionary.tabs]
 overview = "Overview"

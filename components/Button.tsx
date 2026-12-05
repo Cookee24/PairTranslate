@@ -1,95 +1,72 @@
-import { mergeRefs } from "@solid-primitives/refs";
-import { type Component, type JSX, onMount, splitProps } from "solid-js";
-import { tv, type VariantProps } from "tailwind-variants";
-import { animatedHover, animatedPress } from "~/hooks/animation";
-import { cn } from "~/utils/cn";
+import type { JSX } from "@solidjs/web";
+import { omit, Show } from "solid-js";
+import { Spinner } from "./Spinner";
 
-const buttonVariants = tv({
-	base: "btn",
-	variants: {
-		variant: {
-			neutral: "btn-neutral",
-			primary: "btn-primary",
-			secondary: "btn-secondary",
-			accent: "btn-accent",
-			ghost: "btn-ghost",
-			link: "btn-link",
-			info: "btn-info",
-			success: "btn-success",
-			warning: "btn-warning",
-			error: "btn-error",
-		},
-		size: {
-			lg: "btn-lg",
-			md: "btn-md",
-			sm: "btn-sm",
-			xs: "btn-xs",
-		},
-		outline: {
-			true: "btn-outline",
-		},
-		loading: {
-			true: "btn-disabled",
-		},
-	},
-	defaultVariants: {
-		variant: "neutral",
-		size: "md",
-	},
-});
+export type ButtonVariant =
+	| "primary"
+	| "secondary"
+	| "outline"
+	| "ghost"
+	| "danger"
+	| "success"
+	| "warning";
+
+export type ButtonSize = "xs" | "sm" | "md" | "lg";
 
 export interface ButtonProps
-	extends JSX.ButtonHTMLAttributes<HTMLButtonElement>,
-		VariantProps<typeof buttonVariants> {
+	extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
+	variant?: ButtonVariant;
+	size?: ButtonSize;
+	iconOnly?: boolean;
+	circle?: boolean;
+	full?: boolean;
 	loading?: boolean;
-	disabled?: boolean;
 }
 
-export const Button: Component<ButtonProps> = (props) => {
-	const [local, buttonProps] = splitProps(props, [
-		"ref",
-		"size",
+export const Button = (props: ButtonProps) => {
+	const rest = omit(
+		props,
 		"variant",
-		"outline",
+		"size",
+		"iconOnly",
+		"circle",
+		"full",
 		"loading",
 		"disabled",
+		"type",
 		"class",
 		"children",
-	]);
-
-	let elementRef: HTMLButtonElement | undefined;
-
-	// Use animation hooks after element is mounted
-	onMount(() => {
-		animatedHover(
-			() => elementRef,
-			[() => !local.disabled, () => !local.loading],
-		);
-		animatedPress(
-			() => elementRef,
-			[() => !local.disabled, () => !local.loading],
-		);
-	});
+	);
 
 	return (
 		<button
-			{...buttonProps}
-			class={cn(
-				buttonVariants({
-					variant: local.variant,
-					size: local.size,
-					outline: local.outline,
-					loading: local.loading,
-				}),
-				local.class,
-			)}
-			ref={mergeRefs((el) => {
-				elementRef = el;
-			}, local.ref)}
-			disabled={local.disabled || local.loading}
+			{...rest}
+			type={props.type ?? "button"}
+			disabled={Boolean(props.disabled || props.loading)}
+			aria-busy={props.loading ? "true" : undefined}
+			class={[
+				"pt-btn",
+				props.variant ? `pt-btn--${props.variant}` : undefined,
+				`pt-btn--${props.size ?? "md"}`,
+				{
+					"pt-btn--icon": Boolean(props.iconOnly),
+					"pt-btn--circle": Boolean(props.circle),
+					"pt-btn--full": Boolean(props.full),
+				},
+				props.class,
+			]}
 		>
-			{local.loading && <span class="loading loading-spinner" />}
-			{local.children}
+			<Show when={props.loading}>
+				<Spinner size="xs" aria-hidden="true" />
+			</Show>
+			{props.children}
 		</button>
 	);
+};
+
+export interface ButtonGroupProps extends JSX.HTMLAttributes<HTMLDivElement> {}
+
+export const ButtonGroup = (props: ButtonGroupProps) => {
+	const rest = omit(props, "class");
+	return <div {...rest} class={["pt-btn-group", props.class]} />;
 };

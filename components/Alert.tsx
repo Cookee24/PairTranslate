@@ -1,123 +1,116 @@
-import { mergeRefs } from "@solid-primitives/refs";
-import { Check, CircleX, Info, TriangleAlert, X } from "lucide-solid";
-import { type Component, type JSX, Show, splitProps } from "solid-js";
-import { tv, type VariantProps } from "tailwind-variants";
-import { animateClose } from "~/hooks/animation";
-import { cn } from "~/utils/cn";
+import {
+	CircleAlert,
+	CircleCheck,
+	Info,
+	TriangleAlert,
+	X,
+} from "@lucide/solid";
+import type { JSX } from "@solidjs/web";
+import { Match, omit, Show, Switch } from "solid-js";
+import { t } from "~/utils/i18n";
+import { Button } from "./Button";
 
-const alertVariants = tv({
-	base: "alert",
-	variants: {
-		variant: {
-			info: "alert-info",
-			success: "alert-success",
-			warning: "alert-warning",
-			error: "alert-error",
-			neutral: "alert-neutral",
-		},
-		size: {
-			sm: "text-sm p-3",
-			md: "p-4",
-			lg: "text-lg p-5",
-		},
-	},
-	defaultVariants: {
-		variant: "info",
-		size: "md",
-	},
-});
+export type AlertVariant =
+	| "info"
+	| "success"
+	| "warning"
+	| "danger"
+	| "neutral";
 
 export interface AlertProps
-	extends JSX.HTMLAttributes<HTMLDivElement>,
-		VariantProps<typeof alertVariants> {
-	title?: string;
-	description?: string;
+	extends Omit<JSX.HTMLAttributes<HTMLDivElement>, "title"> {
+	variant?: AlertVariant;
+	size?: "sm" | "md" | "lg";
+	title?: JSX.Element;
+	description?: JSX.Element;
+	icon?: JSX.Element | false;
 	closable?: boolean;
-	icon?: JSX.Element;
 	onClose?: () => void;
 	actions?: JSX.Element;
 }
 
-export const Alert: Component<AlertProps> = (props) => {
-	const [local, divProps] = splitProps(props, [
+const DefaultAlertIcon = (props: { variant: AlertVariant }) => (
+	<Switch fallback={<Info size={16} strokeWidth={1.75} aria-hidden="true" />}>
+		<Match when={props.variant === "success"}>
+			<CircleCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+		</Match>
+		<Match when={props.variant === "warning"}>
+			<TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />
+		</Match>
+		<Match when={props.variant === "danger"}>
+			<CircleAlert size={16} strokeWidth={1.75} aria-hidden="true" />
+		</Match>
+	</Switch>
+);
+
+export const Alert = (props: AlertProps) => {
+	const rest = omit(
+		props,
 		"variant",
 		"size",
 		"title",
 		"description",
-		"closable",
 		"icon",
+		"closable",
 		"onClose",
 		"actions",
 		"class",
 		"children",
-		"ref",
-	]);
-
-	let alertRef: HTMLDivElement | undefined;
-
-	const handleClose = () => {
-		if (alertRef) {
-			const element = alertRef;
-			animateClose(element).then(() => {
-				local.onClose?.();
-				element.remove();
-			});
-		}
-	};
-
-	const variantIcon = () => {
-		if (local.icon) {
-			return local.icon;
-		}
-		switch (local.variant) {
-			case "info":
-				return <Info class="h-6 w-6" />;
-			case "success":
-				return <Check class="h-6 w-6" />;
-			case "warning":
-				return <TriangleAlert class="h-6 w-6" />;
-			case "error":
-				return <CircleX class="h-6 w-6" />;
-			default:
-				return null;
-		}
-	};
+	);
 
 	return (
 		<div
-			{...divProps}
-			class={cn(
-				alertVariants({ variant: local.variant, size: local.size }),
-				local.class,
-			)}
-			role="alert"
-			ref={mergeRefs((el) => {
-				alertRef = el;
-			}, local.ref)}
+			{...rest}
+			role={
+				props.variant === "danger" || props.variant === "warning"
+					? "alert"
+					: "status"
+			}
+			class={[
+				"pt-alert",
+				`pt-alert--${props.variant ?? "info"}`,
+				props.size && props.size !== "md"
+					? `pt-alert--${props.size}`
+					: undefined,
+				props.class,
+			]}
 		>
-			<Show when={variantIcon()}>
-				<div class="shrink-0">{variantIcon()}</div>
+			<Show when={props.icon !== false}>
+				<span class="pt-alert__icon">
+					<Show
+						when={props.icon}
+						fallback={<DefaultAlertIcon variant={props.variant ?? "info"} />}
+					>
+						{(customIcon) => customIcon()}
+					</Show>
+				</span>
 			</Show>
-			<div class="flex-1">
-				<Show when={local.title}>
-					<h3 class="font-bold">{local.title}</h3>
+
+			<div class="pt-alert__body">
+				<Show when={props.title}>
+					<div class="pt-alert__title">{props.title}</div>
 				</Show>
-				<Show when={local.description}>
-					<div class="text-xs">{local.description}</div>
+				<Show when={props.description}>
+					<div class="pt-alert__desc">{props.description}</div>
 				</Show>
-				{local.children}
+				{props.children}
 			</div>
-			<Show when={local.actions}>
-				<div class="flex-none">{local.actions}</div>
-			</Show>
-			<Show when={local.closable}>
-				<button
-					type="button"
-					class="btn btn-sm btn-circle btn-ghost"
-					onClick={handleClose}
-				>
-					<X class="h-4 w-4" />
-				</button>
+
+			<Show when={props.actions || props.closable}>
+				<div class="pt-alert__actions">
+					{props.actions}
+					<Show when={props.closable}>
+						<Button
+							variant="ghost"
+							size="xs"
+							iconOnly
+							onClick={() => props.onClose?.()}
+							aria-label={t("common.close")}
+						>
+							<X size={14} strokeWidth={1.75} aria-hidden="true" />
+						</Button>
+					</Show>
+				</div>
 			</Show>
 		</div>
 	);
