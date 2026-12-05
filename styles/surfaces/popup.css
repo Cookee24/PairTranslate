@@ -11,8 +11,17 @@
 		overflow: hidden;
 	}
 
+	@media (hover: none) and (pointer: coarse) {
+		.pt-popup-shell {
+			width: 100%;
+			height: 100dvh;
+			max-height: none;
+		}
+	}
+
 	.pt-popup-header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--pt-space-2);

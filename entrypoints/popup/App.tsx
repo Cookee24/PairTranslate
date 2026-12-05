@@ -7,7 +7,6 @@ import {
 	Match,
 	Switch,
 } from "solid-js";
-import { browser } from "#imports";
 import { Button } from "~/components/Button";
 import { SegmentedControl } from "~/components/SegmentedControl";
 import { Spinner } from "~/components/Spinner";
@@ -16,6 +15,7 @@ import { SettingsProvider, useSettings } from "~/hooks/settings";
 import { createTheme } from "~/hooks/theme";
 import { matchWebsiteRule } from "~/utils/domain-matcher";
 import { t } from "~/utils/i18n";
+import { openOptionsPage } from "~/utils/options-page";
 import { openTranslatorPopup } from "~/utils/translator-window";
 import { getCurrentDomain } from "./get-current";
 import Overall from "./pages/Overall";
@@ -49,8 +49,8 @@ const PopupContent = () => {
 		window.close();
 	};
 
-	const handleOpenOptions = () => {
-		browser.runtime.openOptionsPage();
+	const handleOpenOptions = async () => {
+		await openOptionsPage();
 		window.close();
 	};
 
@@ -114,7 +114,7 @@ const PopupContent = () => {
 							iconOnly
 							variant="ghost"
 							aria-label={t("popup.navigation.openOptions")}
-							onClick={handleOpenOptions}
+							onClick={() => void handleOpenOptions()}
 						>
 							<Settings size={15} strokeWidth={1.75} aria-hidden="true" />
 						</Button>
