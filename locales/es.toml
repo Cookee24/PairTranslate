@@ -21,6 +21,17 @@ openTranslatorWindow = "Abrir ventana emergente del traductor"
 global = "Global"
 website = "Este sitio"
 
+[popup.global]
+quickStyle = "Estilo"
+
+[popup.website]
+matchedRule = "Regla personalizada activa"
+noRuleYet = "Usando valores globales"
+createRule = "Personalizar este sitio"
+moreSettings = "Patrones y ajustes avanzados"
+manageAllRules = "Administrar todas las reglas en Ajustes"
+globalManual = "Global (Manual)"
+
 [translatorWindow]
 [translatorWindow.title]
 main = "Traductor emergente"
@@ -63,6 +74,10 @@ streaming = "Transmitiendo"
 charCount = "$1 caracteres"
 source = "Origen"
 translation = "Traducción"
+sourceLanguage = "Idioma de origen"
+swapLanguages = "Intercambiar idiomas"
+paste = "Pegar"
+markdown = "Markdown"
 
 # Common UI Elements
 
@@ -107,6 +122,15 @@ no = "No"
 openMenu = "Abrir menú"
 closeMenu = "Cerrar menú"
 
+replace = "Reemplazar"
+paused = "En pausa"
+show = "Mostrar"
+hide = "Ocultar"
+turnOn = "Activar"
+turnOff = "Desactivar"
+advanced = "Avanzado"
+notConfigured = "Sin configurar"
+
 [popup.domainTimer]
 keepUntil = "Mantener traducción habilitada hasta"
 selectPlaceholder = "Seleccionar duración"
@@ -139,6 +163,11 @@ statusCardTitle = "Estado de la Extensión"
 statusCardDesc = "Interruptor principal para activar o desactivar PairTranslate en las páginas web."
 appearanceCardTitle = "Apariencia y Comentarios"
 appearanceCardDesc = "Personaliza el tema de la interfaz y los indicadores de progreso en la página."
+
+overviewReady = "Listo"
+overviewMissingExplain = "Explicar requiere un servicio LLM"
+goToServices = "Configurar servicios"
+goToTranslation = "Asignar modelos"
 
 [settings.interactions]
 title = "Interacciones y Atajos"
@@ -281,6 +310,12 @@ translateFullPage = "Alcance de Traducción"
 translateFullPageDesc = "Cuando esté marcado, traduce el contenido de la página completa; cuando no esté marcado, solo traduce el contenido visible"
 selectionTranslateEnabled = "$1 + Clic/Arrastrar del ratón para traducir"
 selectionTranslateHintSuffix = "+ Clic/Arrastrar del ratón para traducir"
+stylePreviewLabel = "Vista previa en vivo"
+stylePreviewOriginal = "PairTranslate displays translations alongside the original text."
+stylePreviewTranslated = "Las traducciones aparecen junto al texto original."
+explainRequiresLlm = "Requiere un servicio LLM"
+scopeCardLabel = "Alcance"
+
 [settings.flowControl]
 title = "Control de Flujo"
 description = "Ajuste el rendimiento global de la cola, límites de velocidad y almacenamiento en caché para cada modelo de traducción."
@@ -300,6 +335,9 @@ title = "Configuración de Control de Flujo"
 description = "Personalice los límites de control de flujo de este servicio. Dejar campos vacíos para heredar los valores predeterminados globales."
 usingGlobal = "Usando valores predeterminados globales"
 reset = "Restablecer campos"
+
+inheritedBadge = "Límites globales"
+overrideCount = "$1 límite(s) personalizado(s)"
 
 [settings.llmServices]
 title = "Servicios LLM"
@@ -337,6 +375,9 @@ thinkingBudget = "Presupuesto de razonamiento"
 thinkingBudgetDefault = "Predeterminado"
 customService = "Personalizado"
 extraBody = "Cuerpo de solicitud adicional"
+
+extraBodyDesc = "Objeto JSON opcional combinado en la solicitud"
+advancedSection = "Parámetros avanzados y límites"
 
 [settings.llmModal.thinkingBudgetOptions]
 off = "Desactivado"
@@ -528,6 +569,14 @@ textExplanation = "Explicación de Texto"
 examples = "Ejemplos"
 translation = "Traducción"
 reasoning = "Razonamiento"
+[floatingTranslator.actions]
+switchToTranslate = "Traducir"
+switchToExplain = "Explicar"
+openSettings = "Abrir ajustes"
+
+[progress]
+activeSummary = "$1 en curso · $2 en cola"
+
 [errors]
 modelNotFound = "Modelo con ID '$1' no encontrado en la configuración"
 missingApiSpec = "El modelo '$1' no tiene especificación de API"

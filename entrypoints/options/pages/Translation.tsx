@@ -10,7 +10,7 @@ import {
 } from "~/components/settings/OptionSelect";
 import { SectionResetButton } from "~/components/settings/SectionResetButton";
 import { SettingsCard } from "~/components/settings/SettingsCard";
-import { SettingsCheckbox } from "~/components/settings/SettingsCheckbox";
+import { SettingsToggle } from "~/components/settings/SettingsToggle";
 import { useSettings } from "~/hooks/settings";
 import { SUPPORTED_LANGUAGES } from "~/utils/constants";
 import { t } from "~/utils/i18n";
@@ -215,7 +215,7 @@ export default (props: { navId: string }) => {
 						)}
 					</FormField>
 
-					<SettingsCheckbox
+					<SettingsToggle
 						label={t("settings.translation.filterInteractive")}
 						helperText={t("settings.translation.filterInteractiveDesc")}
 						checked={current().filterInteractive}
@@ -227,7 +227,7 @@ export default (props: { navId: string }) => {
 						}}
 					/>
 
-					<SettingsCheckbox
+					<SettingsToggle
 						label={t("settings.translation.translateFullPage")}
 						helperText={t("settings.translation.translateFullPageDesc")}
 						checked={current().translateFullPage}
@@ -275,6 +275,7 @@ export default (props: { navId: string }) => {
 
 					<OptionSelect
 						label={t("settings.translation.floatingExplainModel")}
+						helperText={t("settings.translation.explainRequiresLlm")}
 						options={llmOptions()}
 						value={current().floatingExplainModel ?? ""}
 						error={getFieldError(["floatingExplainModel"])}

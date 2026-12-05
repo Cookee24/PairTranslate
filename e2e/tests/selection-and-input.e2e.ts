@@ -248,7 +248,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		await page.keyboard.press("Alt+T");
 		await expect(preview).toContainText("[MS:en] Bonjour le monde");
 		await overlay
-			.getByRole("button", { name: new RegExp(t("common.confirm")) })
+			.getByRole("button", { name: new RegExp(t("common.replace")) })
 			.click();
 
 		await expect(preview).toHaveCount(0);

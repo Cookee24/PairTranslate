@@ -165,19 +165,21 @@ export default (props: BrowserTranslatorModalProps) => {
 				description={t("settings.browserTranslator.description")}
 			/>
 
-			<div class="pt-steps">
-				<For each={steps} keyed={false}>
-					{(step, idx) => (
-						<div class={["pt-step", { "pt-step--done": stepIndex() >= idx }]}>
-							<span class="pt-step__dot" aria-hidden="true" />
-							<span>{step()}</span>
-							<Show when={checking() && stepIndex() === idx}>
-								<Spinner size="xs" variant="accent" />
-							</Show>
-						</div>
-					)}
-				</For>
-			</div>
+			<Show when={checking()}>
+				<div class="pt-steps">
+					<For each={steps} keyed={false}>
+						{(step, idx) => (
+							<div class={["pt-step", { "pt-step--done": stepIndex() >= idx }]}>
+								<span class="pt-step__dot" aria-hidden="true" />
+								<span>{step()}</span>
+								<Show when={checking() && stepIndex() === idx}>
+									<Spinner size="xs" variant="accent" />
+								</Show>
+							</div>
+						)}
+					</For>
+				</div>
+			</Show>
 
 			<Show when={detectorResult()}>
 				{(det) => (

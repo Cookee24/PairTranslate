@@ -57,9 +57,11 @@ const OptionsShell = () => {
 				<main class="pt-options-content">
 					<SettingsRecoveryBanner />
 
-					<Switch fallback={<General navId="general" />}>
+					<Switch
+						fallback={<General navId="general" onNavigate={handleNavigate} />}
+					>
 						<Match when={route() === "general"}>
-							<General navId="general" />
+							<General navId="general" onNavigate={handleNavigate} />
 						</Match>
 						<Match when={route() === "translation"}>
 							<Translation navId="translation" />

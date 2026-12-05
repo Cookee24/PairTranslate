@@ -1,4 +1,4 @@
-import { Activity, Languages, ListOrdered } from "@lucide/solid";
+import { Activity, ListOrdered } from "@lucide/solid";
 import { createMemo, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { Spinner } from "~/components/Spinner";
@@ -33,38 +33,42 @@ export default () => {
 				<div class="pt-progress-pill__inner">
 					<span class="pt-progress-pill__model">
 						<Spinner size="xs" variant="accent" />
-						<Languages size={13} strokeWidth={1.75} aria-hidden="true" />
 						<span>{modelName() || t("common.processing")}</span>
 					</span>
 
-					<div class="pt-progress-pill__metrics">
-						<Badge
-							size="xs"
-							variant="info"
-							title={t("common.translationTasks")}
-						>
-							<span>{counter()}</span>
-						</Badge>
-
-						<Show when={status()}>
-							{(st) => (
-								<>
-									<Badge size="xs" variant="accent" title={t("common.running")}>
-										<Activity size={11} strokeWidth={1.75} aria-hidden="true" />
-										<span>{st().running}</span>
-									</Badge>
-									<Badge size="xs" variant="neutral" title={t("common.queue")}>
-										<ListOrdered
-											size={11}
-											strokeWidth={1.75}
-											aria-hidden="true"
-										/>
-										<span>{st().queued}</span>
-									</Badge>
-								</>
-							)}
-						</Show>
-					</div>
+					<Show when={status()}>
+						{(st) => (
+							<div class="pt-progress-pill__metrics">
+								<Badge
+									size="xs"
+									variant="accent"
+									title={`${t("common.running")}: ${st().running}`}
+								>
+									<Activity size={11} strokeWidth={1.75} aria-hidden="true" />
+									<span class="pt-tabular">{st().running}</span>
+								</Badge>
+								<Badge
+									size="xs"
+									variant="neutral"
+									outline
+									title={`${t("common.queue")}: ${st().queued}`}
+								>
+									<ListOrdered
+										size={11}
+										strokeWidth={1.75}
+										aria-hidden="true"
+									/>
+									<span class="pt-tabular">{st().queued}</span>
+								</Badge>
+								<span class="pt-sr-only">
+									{t("progress.activeSummary", [
+										String(st().running),
+										String(st().queued),
+									])}
+								</span>
+							</div>
+						)}
+					</Show>
 				</div>
 			</div>
 		</Show>

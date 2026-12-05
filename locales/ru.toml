@@ -21,6 +21,17 @@ openTranslatorWindow = "Открыть всплывающее окно пере�
 global = "Общие"
 website = "Этот сайт"
 
+[popup.global]
+quickStyle = "Стиль"
+
+[popup.website]
+matchedRule = "Правило сайта активно"
+noRuleYet = "Глобальные настройки"
+createRule = "Настроить для этого сайта"
+moreSettings = "Шаблоны и доп. переопределения"
+manageAllRules = "Управлять всеми правилами в Настройках"
+globalManual = "Глобально (Вручную)"
+
 [translatorWindow]
 [translatorWindow.title]
 main = "Всплывающий переводчик"
@@ -63,6 +74,10 @@ streaming = "Поток"
 charCount = "$1 симв."
 source = "Исходный текст"
 translation = "Перевод"
+sourceLanguage = "Исходный язык"
+swapLanguages = "Поменять языки"
+paste = "Вставить"
+markdown = "Markdown"
 
 # Common UI Elements
 
@@ -107,6 +122,15 @@ no = "Нет"
 openMenu = "Открыть меню"
 closeMenu = "Закрыть меню"
 
+replace = "Заменить"
+paused = "Пауза"
+show = "Показать"
+hide = "Скрыть"
+turnOn = "Вкл"
+turnOff = "Выкл"
+advanced = "Дополнительно"
+notConfigured = "Не настроено"
+
 [popup.domainTimer]
 keepUntil = "Сохранить перевод включенным до"
 selectPlaceholder = "Выберите Длительность"
@@ -139,6 +163,11 @@ statusCardTitle = "Состояние Расширения"
 statusCardDesc = "Главный переключатель для включения или отключения PairTranslate на веб-страницах."
 appearanceCardTitle = "Внешний Вид и Индикация"
 appearanceCardDesc = "Настройте тему интерфейса и отображение прогресса перевода на странице."
+
+overviewReady = "Готово"
+overviewMissingExplain = "Для объяснения требуется LLM-сервис"
+goToServices = "Настроить сервисы"
+goToTranslation = "Назначить модели"
 
 [settings.interactions]
 title = "Взаимодействие и Клавиши"
@@ -281,6 +310,12 @@ translateFullPage = "Область Перевода"
 translateFullPageDesc = "Когда отмечено, переводить весь контент страницы; когда не отмечено, переводить только видимый контент"
 selectionTranslateEnabled = "$1 + клик/перетаскивание мыши для перевода"
 selectionTranslateHintSuffix = "+ клик/перетаскивание мыши для перевода"
+stylePreviewLabel = "Предпросмотр"
+stylePreviewOriginal = "PairTranslate displays translations alongside the original text."
+stylePreviewTranslated = "Перевод отображается рядом с оригинальным текстом."
+explainRequiresLlm = "Требуется LLM-сервис"
+scopeCardLabel = "Область"
+
 [settings.flowControl]
 title = "Контроль Потока"
 description = "Настройте глобальную пропускную способность очереди, ограничения скорости и кеширование для каждой модели перевода."
@@ -300,6 +335,9 @@ title = "Параметры Контроля Потока"
 description = "Настройте ограничения контроля потока для этого сервиса. Оставьте поля пустыми, чтобы наследовать глобальные значения по умолчанию."
 usingGlobal = "Используются глобальные значения по умолчанию"
 reset = "Сбросить Поля"
+
+inheritedBadge = "Глобальные лимиты"
+overrideCount = "Своих лимитов: $1"
 
 [settings.llmServices]
 title = "Сервисы LLM"
@@ -337,6 +375,9 @@ thinkingBudget = "Бюджет на рассуждение"
 thinkingBudgetDefault = "По умолчанию"
 customService = "Пользовательский"
 extraBody = "Дополнительное тело запроса"
+
+extraBodyDesc = "Необязательный JSON-объект для тела запроса"
+advancedSection = "Расширенные параметры и лимиты"
 
 [settings.llmModal.thinkingBudgetOptions]
 off = "Выкл."
@@ -528,6 +569,14 @@ textExplanation = "Объяснение Текста"
 examples = "Примеры"
 translation = "Перевод"
 reasoning = "Рассуждение"
+[floatingTranslator.actions]
+switchToTranslate = "Перевести"
+switchToExplain = "Объяснить"
+openSettings = "Открыть настройки"
+
+[progress]
+activeSummary = "$1 в работе · $2 в очереди"
+
 [errors]
 modelNotFound = "Модель с ID '$1' не найдена в параметрах"
 missingApiSpec = "Модель '$1' не имеет спецификации API"

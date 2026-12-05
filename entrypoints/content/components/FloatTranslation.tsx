@@ -1,21 +1,34 @@
 import {
 	BookOpen,
+	Check,
+	Copy,
 	Cpu,
 	FileText,
 	Languages,
 	Lightbulb,
 	RotateCcw,
+	Settings,
 } from "@lucide/solid";
 import type { JSX } from "@solidjs/web";
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	Errored,
+	For,
+	Loading,
+	Show,
+} from "solid-js";
+import { browser } from "#imports";
 import { Badge } from "~/components/Badge";
 import { Button } from "~/components/Button";
 import Dict from "~/components/Dict";
 import { MdStyled } from "~/components/MD";
 import { ScrollableReasoning } from "~/components/Reasoning";
+import { SegmentedControl } from "~/components/SegmentedControl";
 import { createDictionary } from "~/hooks/dictionary";
 import { useSettings } from "~/hooks/settings";
 import { createTranslation } from "~/hooks/translation";
+import { copyToClipboard } from "~/utils/copy";
 import { t } from "~/utils/i18n";
 import { autoParseJson, jsonAutocomplete } from "~/utils/json-autocomplete";
 import { getPageContext } from "~/utils/page-context";
@@ -27,6 +40,12 @@ export interface FloatTranslationProps {
 	mode: "translate" | "explain";
 	textContext: TextContext;
 }
+
+const openExtensionSettings = (route: "services" | "translation") => {
+	void browser.runtime
+		.sendMessage({ type: "openOptionsPage", route })
+		.catch(() => {});
+};
 
 const ContextStrip = (props: { context: TextContext }) => (
 	<Show when={props.context.surr?.before || props.context.surr?.after}>
@@ -58,6 +77,7 @@ const ExplainSection = (props: {
 
 const TranslateModeView = (props: { textContext: TextContext }) => {
 	const { settings } = useSettings();
+	const [copied, setCopied] = createSignal(false);
 
 	const modelId = createMemo(
 		() =>
@@ -82,10 +102,16 @@ const TranslateModeView = (props: { textContext: TextContext }) => {
 		}),
 	});
 
-	return (
-		<div class="pt-float-content">
-			<ContextStrip context={props.textContext} />
+	const handleCopy = () => {
+		const output = translation.data();
+		if (!output) return;
+		void copyToClipboard(output);
+		setCopied(true);
+		window.setTimeout(() => setCopied(false), 1200);
+	};
 
+	return (
+		<>
 			<ExplainSection
 				title={t("floatingTranslator.sections.translation")}
 				icon={<Languages size={14} strokeWidth={1.75} aria-hidden="true" />}
@@ -124,22 +150,39 @@ const TranslateModeView = (props: { textContext: TextContext }) => {
 					</Show>
 				</span>
 
-				<Button
-					size="xs"
-					variant={translation.error() ? "danger" : "ghost"}
-					disabled={translation.loading()}
-					onClick={() => translation.retry()}
-				>
-					<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
-					<span>{t("common.retry")}</span>
-				</Button>
+				<div class="pt-float-footer__actions">
+					<Show when={translation.data()}>
+						<Button size="xs" variant="ghost" onClick={handleCopy}>
+							<Show
+								when={copied()}
+								fallback={
+									<Copy size={12} strokeWidth={1.75} aria-hidden="true" />
+								}
+							>
+								<Check size={12} strokeWidth={1.75} aria-hidden="true" />
+							</Show>
+							<span>{t("common.copy")}</span>
+						</Button>
+					</Show>
+
+					<Button
+						size="xs"
+						variant={translation.error() ? "danger" : "ghost"}
+						disabled={translation.loading()}
+						onClick={() => translation.retry()}
+					>
+						<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
+						<span>{t("common.retry")}</span>
+					</Button>
+				</div>
 			</div>
-		</div>
+		</>
 	);
 };
 
 const ExplainModeView = (props: { textContext: TextContext }) => {
 	const { settings } = useSettings();
+	const [copied, setCopied] = createSignal(false);
 
 	const modelId = createMemo(
 		() =>
@@ -180,10 +223,28 @@ const ExplainModeView = (props: { textContext: TextContext }) => {
 		return attempt ?? prev ?? null;
 	});
 
-	return (
-		<div class="pt-float-content">
-			<ContextStrip context={props.textContext} />
+	const handleCopy = () => {
+		const data = parsed();
+		if (!data) return;
+		const parts = [
+			data.context_explanation,
+			data.text_explanation,
+			...(data.examples ?? []).map((ex) => `${ex.text}\n${ex.translation}`),
+		].filter(Boolean);
+		if (parts.length === 0) return;
+		void copyToClipboard(parts.join("\n\n"));
+		setCopied(true);
+		window.setTimeout(() => setCopied(false), 1200);
+	};
 
+	const needsLlmConfig = createMemo(() => {
+		const id = modelId();
+		if (!id) return true;
+		return settings.services[id]?.type !== "llm";
+	});
+
+	return (
+		<>
 			<Errored fallback={() => null}>
 				<Loading fallback={<ContentLoading />}>
 					<Show when={dictionary()}>
@@ -272,10 +333,24 @@ const ExplainModeView = (props: { textContext: TextContext }) => {
 			</Show>
 
 			<Show when={explainTx.loading() || Boolean(explainTx.error())}>
-				<ContentLoading
-					len={explainTx.len()}
-					error={explainTx.error()?.message}
-				/>
+				<div class="pt-stack pt-stack--xs">
+					<ContentLoading
+						len={explainTx.len()}
+						error={explainTx.error()?.message}
+					/>
+					<Show when={Boolean(explainTx.error()) && needsLlmConfig()}>
+						<div>
+							<Button
+								size="xs"
+								variant="outline"
+								onClick={() => openExtensionSettings("services")}
+							>
+								<Settings size={12} strokeWidth={1.75} aria-hidden="true" />
+								<span>{t("floatingTranslator.actions.openSettings")}</span>
+							</Button>
+						</div>
+					</Show>
+				</div>
 			</Show>
 
 			<div class="pt-float-footer">
@@ -290,25 +365,70 @@ const ExplainModeView = (props: { textContext: TextContext }) => {
 					</Show>
 				</span>
 
-				<Button
-					size="xs"
-					variant={explainTx.error() ? "danger" : "ghost"}
-					disabled={explainTx.loading()}
-					onClick={() => explainTx.retry()}
-				>
-					<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
-					<span>{t("common.retry")}</span>
-				</Button>
+				<div class="pt-float-footer__actions">
+					<Show when={parsed()}>
+						<Button size="xs" variant="ghost" onClick={handleCopy}>
+							<Show
+								when={copied()}
+								fallback={
+									<Copy size={12} strokeWidth={1.75} aria-hidden="true" />
+								}
+							>
+								<Check size={12} strokeWidth={1.75} aria-hidden="true" />
+							</Show>
+							<span>{t("common.copy")}</span>
+						</Button>
+					</Show>
+
+					<Button
+						size="xs"
+						variant={explainTx.error() ? "danger" : "ghost"}
+						disabled={explainTx.loading()}
+						onClick={() => explainTx.retry()}
+					>
+						<RotateCcw size={12} strokeWidth={1.75} aria-hidden="true" />
+						<span>{t("common.retry")}</span>
+					</Button>
+				</div>
 			</div>
-		</div>
+		</>
 	);
 };
 
-export default (props: FloatTranslationProps) => (
-	<Show
-		when={props.mode === "explain"}
-		fallback={<TranslateModeView textContext={props.textContext} />}
-	>
-		<ExplainModeView textContext={props.textContext} />
-	</Show>
-);
+export default (props: FloatTranslationProps) => {
+	const [activeMode, setActiveMode] = createSignal<"translate" | "explain">(
+		() => props.mode,
+	);
+
+	return (
+		<div class="pt-float-content">
+			<SegmentedControl
+				size="sm"
+				full
+				value={activeMode()}
+				onChange={(val) => setActiveMode(val)}
+				options={[
+					{
+						value: "translate",
+						label: t("floatingTranslator.actions.switchToTranslate"),
+						icon: <Languages size={13} strokeWidth={1.75} aria-hidden="true" />,
+					},
+					{
+						value: "explain",
+						label: t("floatingTranslator.actions.switchToExplain"),
+						icon: <Lightbulb size={13} strokeWidth={1.75} aria-hidden="true" />,
+					},
+				]}
+			/>
+
+			<ContextStrip context={props.textContext} />
+
+			<Show
+				when={activeMode() === "explain"}
+				fallback={<TranslateModeView textContext={props.textContext} />}
+			>
+				<ExplainModeView textContext={props.textContext} />
+			</Show>
+		</div>
+	);
+};

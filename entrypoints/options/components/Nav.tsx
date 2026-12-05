@@ -1,19 +1,25 @@
 import {
-	Cpu,
+	ExternalLink,
 	Languages,
+	Monitor,
+	Moon,
 	MousePointerClick,
 	Server,
 	Shield,
 	SlidersHorizontal,
+	Sun,
 	Wrench,
 	X,
 } from "@lucide/solid";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
+import { browser } from "#imports";
 import { Button } from "~/components/Button";
+import { SegmentedControl } from "~/components/SegmentedControl";
 import type { OptionsRoute } from "~/hooks/hash-route";
 import { useSettings } from "~/hooks/settings";
 import { t } from "~/utils/i18n";
+import { openTranslatorPopup } from "~/utils/translator-window";
 
 declare const __APP_VERSION__: string;
 
@@ -88,7 +94,7 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 export default (props: NavProps) => {
-	const { saving, error } = useSettings();
+	const { settings, updateSettings, saving, error } = useSettings();
 
 	const statusInfo = createMemo(() => {
 		const err = error();
@@ -117,74 +123,123 @@ export default (props: NavProps) => {
 				aria-label={t("settings.title")}
 				class={["pt-sidebar", { "pt-sidebar--open": props.mobileOpen }]}
 			>
-				<div class="pt-sidebar__header">
-					<div class="pt-sidebar__brand-row">
-						<div class="pt-sidebar__brand">
-							<span class="pt-sidebar__logo" aria-hidden="true">
-								<Cpu size={16} strokeWidth={1.75} />
-							</span>
-							<div class="pt-stack pt-stack--xs">
-								<span class="pt-sidebar__title">{t("meta.name")}</span>
-								<span class="pt-sidebar__version">v{__APP_VERSION__}</span>
+				<div class="pt-sidebar__inner">
+					<div class="pt-sidebar__header">
+						<div class="pt-sidebar__brand-row">
+							<div class="pt-sidebar__brand">
+								<img
+									src={browser.runtime.getURL("/icons/48.png")}
+									alt=""
+									class="pt-sidebar__logo"
+								/>
+								<div class="pt-stack pt-stack--xs">
+									<span class="pt-sidebar__title">{t("meta.name")}</span>
+									<span class="pt-sidebar__version">v{__APP_VERSION__}</span>
+								</div>
 							</div>
+
+							<Button
+								size="xs"
+								variant="ghost"
+								iconOnly
+								class="pt-sidebar__close"
+								aria-label={t("options.nav.closeMenu")}
+								onClick={() => props.onCloseMobile()}
+							>
+								<X size={16} strokeWidth={1.75} aria-hidden="true" />
+							</Button>
 						</div>
 
-						<Button
-							size="xs"
-							variant="ghost"
-							iconOnly
-							class="pt-sidebar__close"
-							aria-label={t("options.nav.closeMenu")}
-							onClick={() => props.onCloseMobile()}
+						<div
+							class={[
+								"pt-status-pill",
+								`pt-status-pill--${statusInfo().variant}`,
+							]}
+							role="status"
 						>
-							<X size={16} strokeWidth={1.75} aria-hidden="true" />
+							<span class="pt-status-pill__dot" aria-hidden="true" />
+							<span class="pt-truncate">{statusInfo().label}</span>
+						</div>
+					</div>
+
+					<nav class="pt-sidebar__nav">
+						<For each={NAV_GROUPS} keyed={false}>
+							{(group) => (
+								<div class="pt-sidebar__group">
+									<span class="pt-sidebar__group-label">{group().label()}</span>
+									<For each={group().items} keyed={false}>
+										{(item) => {
+											const isActive = () => props.activeRoute === item().id;
+											return (
+												<a
+													href={`#/${item().id}`}
+													data-section={item().id}
+													aria-current={isActive() ? "page" : undefined}
+													class={[
+														"pt-sidebar__link",
+														{ "pt-sidebar__link--active": isActive() },
+													]}
+													onClick={(e) => {
+														e.preventDefault();
+														props.onNavigate(item().id);
+													}}
+												>
+													{item().icon()}
+													<span>{item().label()}</span>
+												</a>
+											);
+										}}
+									</For>
+								</div>
+							)}
+						</For>
+					</nav>
+
+					<div class="pt-sidebar__footer">
+						<SegmentedControl
+							size="sm"
+							full
+							aria-label={t("settings.basic.theme")}
+							value={settings.general.theme}
+							onChange={(theme) =>
+								updateSettings((draft) => {
+									draft.general.theme = theme;
+								})
+							}
+							options={[
+								{
+									value: "light",
+									label: t("settings.basic.themeLight"),
+									icon: <Sun size={12} strokeWidth={1.75} aria-hidden="true" />,
+								},
+								{
+									value: "dark",
+									label: t("settings.basic.themeDark"),
+									icon: (
+										<Moon size={12} strokeWidth={1.75} aria-hidden="true" />
+									),
+								},
+								{
+									value: "system",
+									label: t("settings.basic.themeSystem"),
+									icon: (
+										<Monitor size={12} strokeWidth={1.75} aria-hidden="true" />
+									),
+								},
+							]}
+						/>
+
+						<Button
+							size="sm"
+							variant="outline"
+							full
+							onClick={() => void openTranslatorPopup()}
+						>
+							<ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
+							<span>{t("translatorWindow.title.main")}</span>
 						</Button>
 					</div>
-
-					<div
-						class={[
-							"pt-status-pill",
-							`pt-status-pill--${statusInfo().variant}`,
-						]}
-						role="status"
-					>
-						<span class="pt-status-pill__dot" aria-hidden="true" />
-						<span class="pt-truncate">{statusInfo().label}</span>
-					</div>
 				</div>
-
-				<nav class="pt-sidebar__nav">
-					<For each={NAV_GROUPS} keyed={false}>
-						{(group) => (
-							<div class="pt-sidebar__group">
-								<span class="pt-sidebar__group-label">{group().label()}</span>
-								<For each={group().items} keyed={false}>
-									{(item) => {
-										const isActive = () => props.activeRoute === item().id;
-										return (
-											<a
-												href={`#/${item().id}`}
-												data-section={item().id}
-												aria-current={isActive() ? "page" : undefined}
-												class={[
-													"pt-sidebar__link",
-													{ "pt-sidebar__link--active": isActive() },
-												]}
-												onClick={(e) => {
-													e.preventDefault();
-													props.onNavigate(item().id);
-												}}
-											>
-												{item().icon()}
-												<span>{item().label()}</span>
-											</a>
-										);
-									}}
-								</For>
-							</div>
-						)}
-					</For>
-				</nav>
 			</aside>
 		</>
 	);

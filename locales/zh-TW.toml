@@ -21,6 +21,17 @@ openTranslatorWindow = "開啟翻譯彈窗"
 global = "全域"
 website = "目前網站"
 
+[popup.global]
+quickStyle = "樣式"
+
+[popup.website]
+matchedRule = "已啟用專屬規則"
+noRuleYet = "目前使用全域預設"
+createRule = "為此網站建立規則"
+moreSettings = "匹配模式與進階覆寫"
+manageAllRules = "在設定中管理全部規則"
+globalManual = "全域 (手動)"
+
 [translatorWindow]
 [translatorWindow.title]
 main = "翻譯彈窗"
@@ -63,6 +74,10 @@ streaming = "生成中"
 charCount = "$1 字元"
 source = "原文"
 translation = "譯文"
+sourceLanguage = "來源語言"
+swapLanguages = "交換語言"
+paste = "貼上"
+markdown = "Markdown"
 
 # Common UI Elements
 
@@ -107,6 +122,15 @@ no = "否"
 openMenu = "開啟選單"
 closeMenu = "關閉選單"
 
+replace = "取代原文"
+paused = "已暫停"
+show = "顯示"
+hide = "隱藏"
+turnOn = "開啟"
+turnOff = "關閉"
+advanced = "進階選項"
+notConfigured = "未設定"
+
 [popup.domainTimer]
 keepUntil = "保持翻譯，直到"
 selectPlaceholder = "選擇時間"
@@ -139,6 +163,11 @@ statusCardTitle = "擴充功能狀態"
 statusCardDesc = "控制是否在網頁上啟用 PairTranslate。"
 appearanceCardTitle = "介面與回饋"
 appearanceCardDesc = "自訂介面主題與頁內翻譯進度提示。"
+
+overviewReady = "已就緒"
+overviewMissingExplain = "劃詞解釋需要設定 LLM 服務"
+goToServices = "設定服務"
+goToTranslation = "指派模型"
 
 [settings.interactions]
 title = "互動與快捷鍵"
@@ -281,6 +310,12 @@ translateFullPage = "翻譯範圍"
 translateFullPageDesc = "勾選後翻譯全部頁面內容；不勾選則僅翻譯可見內容"
 selectionTranslateEnabled = "$1 + 滑鼠點擊/拖動進行翻譯"
 selectionTranslateHintSuffix = "+ 滑鼠點擊/拖動進行翻譯"
+stylePreviewLabel = "即時效果預覽"
+stylePreviewOriginal = "PairTranslate displays translations alongside the original text."
+stylePreviewTranslated = "配對翻譯會在原文旁顯示對照譯文。"
+explainRequiresLlm = "需要選擇 LLM 服務"
+scopeCardLabel = "翻譯範圍"
+
 [settings.flowControl]
 title = "流控設置"
 description = "配置全局翻譯隊列的速率限制與緩存策略。"
@@ -300,6 +335,9 @@ title = "流控設置"
 description = "僅對當前服務修改流控限制，留空則沿用全局默認。"
 usingGlobal = "使用全局默認值"
 reset = "重置設置"
+
+inheritedBadge = "全域流控"
+overrideCount = "已自訂 $1 項"
 
 [settings.llmServices]
 title = "LLM 服務"
@@ -337,6 +375,9 @@ thinkingBudget = "思考強度"
 thinkingBudgetDefault = "預設"
 customService = "自定義"
 extraBody = "額外參數"
+
+extraBodyDesc = "選填 JSON 物件，將合併至 API 請求內容"
+advancedSection = "進階參數與流控覆寫"
 
 [settings.llmModal.thinkingBudgetOptions]
 off = "關閉"
@@ -528,6 +569,14 @@ textExplanation = "文本說明"
 examples = "示例"
 translation = "翻譯"
 reasoning = "思考過程"
+[floatingTranslator.actions]
+switchToTranslate = "翻譯"
+switchToExplain = "解釋"
+openSettings = "前往設定"
+
+[progress]
+activeSummary = "$1 進行中 · $2 排隊"
+
 [errors]
 modelNotFound = "設置中未找到 ID 為 '$1' 的模型"
 missingApiSpec = "模型 '$1' 缺少 API 規範"

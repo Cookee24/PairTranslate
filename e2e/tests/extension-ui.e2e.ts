@@ -347,9 +347,12 @@ test.describe("Options, Popup, and Translator UI pages", () => {
 		});
 
 		const translatorPage = await openTranslatorPage();
-		const selects = translatorPage.locator("select");
-		await selects.nth(0).selectOption(LLM_SERVICE_ID);
-		await selects.nth(1).selectOption("zh-CN");
+		await translatorPage
+			.getByLabel(t("translatorWindow.placeholders.model"))
+			.selectOption(LLM_SERVICE_ID);
+		await translatorPage
+			.getByLabel(t("settings.translation.targetLanguage"))
+			.selectOption("zh-CN");
 
 		const input = translatorPage.locator("textarea");
 		await input.fill("Testing **standalone** translator window.");

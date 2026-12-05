@@ -1,4 +1,4 @@
-import { Eye, EyeOff, RefreshCw } from "@lucide/solid";
+import { ChevronDown, Eye, EyeOff, RefreshCw } from "@lucide/solid";
 import {
 	createEffect,
 	createMemo,
@@ -72,6 +72,7 @@ export default (props: LLMModalProps) => {
 	const [fetchedModels, setFetchedModels] = createSignal<Model[]>([]);
 	const [fetchingModels, setFetchingModels] = createSignal(false);
 	const [modelFetchError, setModelFetchError] = createSignal("");
+	const [advancedOpen, setAdvancedOpen] = createSignal(false);
 
 	createEffect(
 		() => [props.open, props.initialConfig] as const,
@@ -102,6 +103,15 @@ export default (props: LLMModalProps) => {
 			setFetchedModels([]);
 			setFetchingModels(false);
 			setModelFetchError("");
+			setAdvancedOpen(
+				Boolean(
+					initial?.temperature !== undefined ||
+						initial?.maxOutputTokens !== undefined ||
+						initial?.thinkingBudget ||
+						initial?.extraBody ||
+						initial?.queue,
+				),
+			);
 		},
 	);
 
@@ -199,6 +209,19 @@ export default (props: LLMModalProps) => {
 		const result = LLMServiceSettings.safeParse(candidate);
 		if (!result.success) {
 			setValidationErrors(result.error);
+			if (
+				result.error.issues.some((i) =>
+					[
+						"temperature",
+						"maxOutputTokens",
+						"thinkingBudget",
+						"extraBody",
+						"queue",
+					].includes(String(i.path[0])),
+				)
+			) {
+				setAdvancedOpen(true);
+			}
 			return;
 		}
 
@@ -418,65 +441,93 @@ export default (props: LLMModalProps) => {
 					</Show>
 				</div>
 
-				<FormGrid cols={3}>
-					<NumberInput
-						label={t("settings.llmModal.temperature")}
-						step={0.1}
-						min={0}
-						max={2}
-						placeholder="0.7"
-						value={temperature()}
-						error={getFieldError(["temperature"])}
-						onInput={(e) => setTemperature(e.currentTarget.value)}
-					/>
-
-					<NumberInput
-						label={t("settings.llmModal.maxTokens")}
-						min={1}
-						placeholder="4096"
-						value={maxOutputTokens()}
-						error={getFieldError(["maxOutputTokens"])}
-						onInput={(e) => setMaxOutputTokens(e.currentTarget.value)}
-					/>
-
-					<OptionSelect
-						label={t("settings.llmModal.thinkingBudget")}
-						options={thinkingOptions()}
-						value={thinkingBudget()}
-						error={getFieldError(["thinkingBudget"])}
-						onChange={(e) =>
-							setThinkingBudget(e.currentTarget.value as ThinkingBudget | "")
-						}
-					/>
-				</FormGrid>
-
-				<FormField
-					label={t("settings.llmModal.extraBody")}
-					error={extraBodyError() || getFieldError(["extraBody"])}
+				<div
+					class={["pt-disclosure", { "pt-disclosure--open": advancedOpen() }]}
 				>
-					{(ctx) => (
-						<Textarea
-							id={ctx.id}
-							rows={3}
-							class="pt-mono"
-							aria-describedby={ctx.describedBy}
-							placeholder='{"top_p": 0.9}'
-							value={extraBodyText()}
-							error={Boolean(extraBodyError() || getFieldError(["extraBody"]))}
-							onInput={(e) => {
-								setExtraBodyText(e.currentTarget.value);
-								if (extraBodyError()) setExtraBodyError("");
-							}}
+					<button
+						type="button"
+						class="pt-disclosure__trigger"
+						aria-expanded={advancedOpen() ? "true" : "false"}
+						onClick={() => setAdvancedOpen((prev) => !prev)}
+					>
+						<span>{t("settings.llmModal.advancedSection")}</span>
+						<ChevronDown
+							size={15}
+							strokeWidth={1.75}
+							class="pt-disclosure__chevron"
+							aria-hidden="true"
 						/>
-					)}
-				</FormField>
+					</button>
 
-				<QueueOverrideFields
-					value={queue()}
-					defaults={settings.queue}
-					errors={queueErrors()}
-					onChange={setQueue}
-				/>
+					<Show when={advancedOpen()}>
+						<div class="pt-disclosure__body">
+							<FormGrid cols={3}>
+								<NumberInput
+									label={t("settings.llmModal.temperature")}
+									step={0.1}
+									min={0}
+									max={2}
+									placeholder="0.7"
+									value={temperature()}
+									error={getFieldError(["temperature"])}
+									onInput={(e) => setTemperature(e.currentTarget.value)}
+								/>
+
+								<NumberInput
+									label={t("settings.llmModal.maxTokens")}
+									min={1}
+									placeholder="4096"
+									value={maxOutputTokens()}
+									error={getFieldError(["maxOutputTokens"])}
+									onInput={(e) => setMaxOutputTokens(e.currentTarget.value)}
+								/>
+
+								<OptionSelect
+									label={t("settings.llmModal.thinkingBudget")}
+									options={thinkingOptions()}
+									value={thinkingBudget()}
+									error={getFieldError(["thinkingBudget"])}
+									onChange={(e) =>
+										setThinkingBudget(
+											e.currentTarget.value as ThinkingBudget | "",
+										)
+									}
+								/>
+							</FormGrid>
+
+							<FormField
+								label={t("settings.llmModal.extraBody")}
+								helperText={t("settings.llmModal.extraBodyDesc")}
+								error={extraBodyError() || getFieldError(["extraBody"])}
+							>
+								{(ctx) => (
+									<Textarea
+										id={ctx.id}
+										rows={3}
+										class="pt-mono"
+										aria-describedby={ctx.describedBy}
+										placeholder='{"top_p": 0.9}'
+										value={extraBodyText()}
+										error={Boolean(
+											extraBodyError() || getFieldError(["extraBody"]),
+										)}
+										onInput={(e) => {
+											setExtraBodyText(e.currentTarget.value);
+											if (extraBodyError()) setExtraBodyError("");
+										}}
+									/>
+								)}
+							</FormField>
+
+							<QueueOverrideFields
+								value={queue()}
+								defaults={settings.queue}
+								errors={queueErrors()}
+								onChange={setQueue}
+							/>
+						</div>
+					</Show>
+				</div>
 			</form>
 		</Dialog>
 	);

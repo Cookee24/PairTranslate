@@ -1,9 +1,9 @@
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import { Button } from "~/components/Button";
 import { Input } from "~/components/Input";
 import { FormField } from "~/components/settings/FormField";
 import { Toggle } from "~/components/Toggle";
-import { formatShortcut, isValidShortcut } from "~/hooks/keyboard-shortcut";
+import { isValidShortcut } from "~/hooks/keyboard-shortcut";
 import { t } from "~/utils/i18n";
 
 export interface ShortcutInputProps {
@@ -140,10 +140,6 @@ export default (props: ShortcutInputProps) => {
 					</div>
 				)}
 			</FormField>
-
-			<Show when={props.value && !error()}>
-				<p class="pt-text-xs pt-muted pt-mono">{formatShortcut(props.value)}</p>
-			</Show>
 		</div>
 	);
 };

@@ -1,7 +1,6 @@
 import { Languages, Lightbulb } from "@lucide/solid";
 import { createEffect, createSignal, Show } from "solid-js";
 import { Button } from "~/components/Button";
-import { Tooltip } from "~/components/Tooltip";
 import { clickOutside } from "~/hooks/interactions";
 import { useSettings } from "~/hooks/settings";
 import { t } from "~/utils/i18n";
@@ -24,7 +23,7 @@ export default (props: TipProps) => {
 	let barEl: HTMLDivElement | undefined;
 
 	const clampPosition = (raw: Position): Position => {
-		const width = barEl?.getBoundingClientRect().width || 72;
+		const width = barEl?.getBoundingClientRect().width || 132;
 		const height = barEl?.getBoundingClientRect().height || 34;
 		return {
 			x: Math.max(8, Math.min(raw.x + 8, window.innerWidth - width - 8)),
@@ -80,31 +79,29 @@ export default (props: TipProps) => {
 					"z-index": "2147483640",
 				}}
 			>
-				<Tooltip tip={t("actions.translate")} position="bottom">
-					<Button
-						size="xs"
-						variant="ghost"
-						iconOnly
-						circle
-						aria-label={t("actions.translate")}
-						onClick={() => handleAction("translate")}
-					>
-						<Languages size={14} strokeWidth={1.75} aria-hidden="true" />
-					</Button>
-				</Tooltip>
+				<Button
+					size="xs"
+					variant="ghost"
+					class="pt-tip-bar__btn"
+					aria-label={t("actions.translate")}
+					onClick={() => handleAction("translate")}
+				>
+					<Languages size={13} strokeWidth={1.75} aria-hidden="true" />
+					<span>{t("actions.translate")}</span>
+				</Button>
 
-				<Tooltip tip={t("actions.explain")} position="bottom">
-					<Button
-						size="xs"
-						variant="ghost"
-						iconOnly
-						circle
-						aria-label={t("actions.explain")}
-						onClick={() => handleAction("explain")}
-					>
-						<Lightbulb size={14} strokeWidth={1.75} aria-hidden="true" />
-					</Button>
-				</Tooltip>
+				<span class="pt-tip-bar__divider" aria-hidden="true" />
+
+				<Button
+					size="xs"
+					variant="ghost"
+					class="pt-tip-bar__btn"
+					aria-label={t("actions.explain")}
+					onClick={() => handleAction("explain")}
+				>
+					<Lightbulb size={13} strokeWidth={1.75} aria-hidden="true" />
+					<span>{t("actions.explain")}</span>
+				</Button>
 			</div>
 		</Show>
 	);

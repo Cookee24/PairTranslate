@@ -239,7 +239,7 @@ const TranslateElement = (props: {
 					onClick={handleConfirm}
 				>
 					<Check size={12} strokeWidth={1.75} aria-hidden="true" />
-					<span>{t("common.confirm")}</span>
+					<span>{t("common.replace")}</span>
 				</Button>
 			</div>
 		</div>
@@ -254,7 +254,7 @@ export interface InputTranslatorProps {
 const calculatePopupPosition = (element: HTMLElement) => {
 	const rect = element.getBoundingClientRect();
 	const popupWidth = 400;
-	const popupHeight = 320;
+	const popupHeight = 220;
 	const viewportWidth = window.innerWidth;
 	const viewportHeight = window.innerHeight;
 

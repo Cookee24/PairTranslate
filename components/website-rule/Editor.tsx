@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "@lucide/solid";
+import { ChevronDown, Plus, Trash2 } from "@lucide/solid";
 import { createMemo, createSignal, For, Show, snapshot } from "solid-js";
 import { Button } from "~/components/Button";
 import { Input } from "~/components/Input";
@@ -44,6 +44,12 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 	const { settings } = useSettings();
 	const [patternInput, setPatternInput] = createSignal("");
 	const [patternError, setPatternError] = createSignal("");
+	const [advancedOpen, setAdvancedOpen] = createSignal(
+		() =>
+			props.s.translateFullPage !== undefined ||
+			props.s.filterInteractive !== undefined ||
+			props.s.translationStyle !== undefined,
+	);
 
 	const commit = (mutator: (draft: WebsiteRuleSettings) => void) => {
 		const next = cloneRule(props.s);
@@ -309,27 +315,6 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 
 					<FormField
 						isGroup
-						label={t("settings.translation.styleTitle")}
-						helperText={t("settings.translation.styleBackgroundDesc")}
-					>
-						<TranslationStyleControls
-							allowUnset
-							value={props.s.translationStyle}
-							onChange={(style) =>
-								commit((draft) => {
-									draft.translationStyle = style;
-								})
-							}
-						/>
-					</FormField>
-				</FormGrid>
-			</div>
-
-			<div class="pt-stack">
-				<h3 class="pt-card__title">{t("websiteRule.advancedSettings")}</h3>
-				<FormGrid cols={3}>
-					<FormField
-						isGroup
 						label={t("settings.basic.floatingBallEnabled")}
 						helperText={t("websiteRule.floatingBallToggleDesc")}
 					>
@@ -352,57 +337,103 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 							/>
 						)}
 					</FormField>
-
-					<FormField
-						isGroup
-						label={t("settings.translation.translateFullPage")}
-						helperText={t("settings.translation.translateFullPageDesc")}
-					>
-						{(ctx) => (
-							<SegmentedControl
-								size="sm"
-								full
-								aria-labelledby={ctx.id}
-								value={toTriState(props.s.translateFullPage)}
-								onChange={(val) =>
-									commit((draft) => {
-										draft.translateFullPage = fromTriState(val);
-									})
-								}
-								options={[
-									{ value: "default", label: t("common.globalDefault") },
-									{ value: "true", label: t("settings.translation.fullPage") },
-									{ value: "false", label: t("settings.translation.visible") },
-								]}
-							/>
-						)}
-					</FormField>
-
-					<FormField
-						isGroup
-						label={t("settings.translation.filterInteractive")}
-						helperText={t("settings.translation.filterInteractiveDesc")}
-					>
-						{(ctx) => (
-							<SegmentedControl
-								size="sm"
-								full
-								aria-labelledby={ctx.id}
-								value={toTriState(props.s.filterInteractive)}
-								onChange={(val) =>
-									commit((draft) => {
-										draft.filterInteractive = fromTriState(val);
-									})
-								}
-								options={[
-									{ value: "default", label: t("common.globalDefault") },
-									{ value: "true", label: t("common.yes") },
-									{ value: "false", label: t("common.no") },
-								]}
-							/>
-						)}
-					</FormField>
 				</FormGrid>
+			</div>
+
+			<div class={["pt-disclosure", { "pt-disclosure--open": advancedOpen() }]}>
+				<button
+					type="button"
+					class="pt-disclosure__trigger"
+					aria-expanded={advancedOpen() ? "true" : "false"}
+					onClick={() => setAdvancedOpen((prev) => !prev)}
+				>
+					<span>{t("websiteRule.advancedSettings")}</span>
+					<ChevronDown
+						size={15}
+						strokeWidth={1.75}
+						class="pt-disclosure__chevron"
+						aria-hidden="true"
+					/>
+				</button>
+
+				<Show when={advancedOpen()}>
+					<div class="pt-disclosure__body">
+						<FormField
+							isGroup
+							label={t("settings.translation.styleTitle")}
+							helperText={t("settings.translation.styleBackgroundDesc")}
+						>
+							<TranslationStyleControls
+								allowUnset
+								showPreview
+								value={props.s.translationStyle}
+								onChange={(style) =>
+									commit((draft) => {
+										draft.translationStyle = style;
+									})
+								}
+							/>
+						</FormField>
+
+						<FormGrid cols={2}>
+							<FormField
+								isGroup
+								label={t("settings.translation.translateFullPage")}
+								helperText={t("settings.translation.translateFullPageDesc")}
+							>
+								{(ctx) => (
+									<SegmentedControl
+										size="sm"
+										full
+										aria-labelledby={ctx.id}
+										value={toTriState(props.s.translateFullPage)}
+										onChange={(val) =>
+											commit((draft) => {
+												draft.translateFullPage = fromTriState(val);
+											})
+										}
+										options={[
+											{ value: "default", label: t("common.globalDefault") },
+											{
+												value: "true",
+												label: t("settings.translation.fullPage"),
+											},
+											{
+												value: "false",
+												label: t("settings.translation.visible"),
+											},
+										]}
+									/>
+								)}
+							</FormField>
+
+							<FormField
+								isGroup
+								label={t("settings.translation.filterInteractive")}
+								helperText={t("settings.translation.filterInteractiveDesc")}
+							>
+								{(ctx) => (
+									<SegmentedControl
+										size="sm"
+										full
+										aria-labelledby={ctx.id}
+										value={toTriState(props.s.filterInteractive)}
+										onChange={(val) =>
+											commit((draft) => {
+												draft.filterInteractive = fromTriState(val);
+											})
+										}
+										options={[
+											{ value: "default", label: t("common.globalDefault") },
+											{ value: "true", label: t("common.yes") },
+											{ value: "false", label: t("common.no") },
+										]}
+									/>
+								)}
+							</FormField>
+						</FormGrid>
+					</div>
+				</Show>
 			</div>
 		</div>
 	);

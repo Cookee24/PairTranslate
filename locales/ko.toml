@@ -21,6 +21,17 @@ openTranslatorWindow = "번역 팝업 열기"
 global = "전체"
 website = "이 사이트"
 
+[popup.global]
+quickStyle = "스타일"
+
+[popup.website]
+matchedRule = "사이트 규칙 활성"
+noRuleYet = "전역 기본값 사용 중"
+createRule = "이 사이트 규칙 만들기"
+moreSettings = "패턴 및 고급 재정의"
+manageAllRules = "설정에서 모든 규칙 관리"
+globalManual = "전역 (수동)"
+
 [translatorWindow]
 [translatorWindow.title]
 main = "팝업 번역기"
@@ -63,6 +74,10 @@ streaming = "스트리밍 중"
 charCount = "$1자"
 source = "원문"
 translation = "번역"
+sourceLanguage = "원본 언어"
+swapLanguages = "언어 전환"
+paste = "붙여넣기"
+markdown = "Markdown"
 
 # Common UI Elements
 
@@ -107,6 +122,15 @@ no = "아니요"
 openMenu = "메뉴 열기"
 closeMenu = "메뉴 닫기"
 
+replace = "바꾸기"
+paused = "일시정지"
+show = "표시"
+hide = "숨기기"
+turnOn = "켜기"
+turnOff = "끄기"
+advanced = "고급"
+notConfigured = "미설정"
+
 [popup.domainTimer]
 keepUntil = "번역 유지 시간"
 selectPlaceholder = "시간 선택"
@@ -139,6 +163,11 @@ statusCardTitle = "확장 프로그램 상태"
 statusCardDesc = "웹 페이지에서 PairTranslate 활성화 여부를 제어하는 기본 스위치입니다."
 appearanceCardTitle = "모양 및 피드백"
 appearanceCardDesc = "인터페이스 테마와 페이지 내 번역 진행 표시를 사용자 지정합니다."
+
+overviewReady = "준비됨"
+overviewMissingExplain = "선택 설명에는 LLM 서비스가 필요합니다"
+goToServices = "서비스 설정"
+goToTranslation = "모델 지정"
 
 [settings.interactions]
 title = "상호작용 및 단축키"
@@ -281,6 +310,12 @@ translateFullPage = "번역 범위"
 translateFullPageDesc = "체크하면 전체 페이지 콘텐츠를 번역하고, 체크하지 않으면 보이는 콘텐츠만 번역합니다"
 selectionTranslateEnabled = "$1 + 마우스 클릭/드래그로 번역"
 selectionTranslateHintSuffix = "+ 마우스 클릭/드래그로 번역"
+stylePreviewLabel = "실시간 미리보기"
+stylePreviewOriginal = "PairTranslate displays translations alongside the original text."
+stylePreviewTranslated = "PairTranslate는 원문 옆에 번역을 표시합니다."
+explainRequiresLlm = "LLM 서비스 필요"
+scopeCardLabel = "번역 범위"
+
 [settings.flowControl]
 title = "플로우 제어"
 description = "번역 큐 전체의 처리량과 캐시 한도를 조정합니다."
@@ -300,6 +335,9 @@ title = "플로우 제어 설정"
 description = "이 서비스만의 플로우 제어 한도를 조정합니다. 값을 비워 두면 글로벌 기본값을 따릅니다."
 usingGlobal = "글로벌 기본값 사용"
 reset = "설정 초기화"
+
+inheritedBadge = "전역 제한"
+overrideCount = "사용자 지정 $1개"
 
 [settings.llmServices]
 title = "LLM 서비스"
@@ -337,6 +375,9 @@ thinkingBudget = "추론 예산"
 thinkingBudgetDefault = "기본값"
 customService = "사용자 정의"
 extraBody = "추가 요청 본문"
+
+extraBodyDesc = "API 요청 본문에 병합할 선택적 JSON 객체"
+advancedSection = "고급 매개변수 및 속도 제한"
 
 [settings.llmModal.thinkingBudgetOptions]
 off = "끔"
@@ -528,6 +569,14 @@ textExplanation = "본문 설명"
 examples = "예시"
 translation = "번역"
 reasoning = "추론"
+[floatingTranslator.actions]
+switchToTranslate = "번역"
+switchToExplain = "설명"
+openSettings = "설정 열기"
+
+[progress]
+activeSummary = "$1 실행 중 · $2 대기 중"
+
 [errors]
 modelNotFound = "설정에서 ID '$1' 모델을 찾을 수 없습니다"
 missingApiSpec = "모델 '$1'에 API 사양이 누락되었습니다"

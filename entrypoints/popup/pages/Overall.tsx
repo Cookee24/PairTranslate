@@ -1,10 +1,8 @@
 import { Clock, Trash2 } from "@lucide/solid";
 import { createMemo, Show } from "solid-js";
 import { Button } from "~/components/Button";
-import { Card, CardBody } from "~/components/Card";
 import { SegmentedControl } from "~/components/SegmentedControl";
 import { Select } from "~/components/Select";
-import { OptionSelect } from "~/components/settings/OptionSelect";
 import { TranslationStyleControls } from "~/components/settings/TranslationStyleControls";
 import { Toggle } from "~/components/Toggle";
 import { createDomainEnabledTimer } from "~/hooks/domain-timer";
@@ -92,71 +90,63 @@ export default (props: OverallProps) => {
 	const modifierOptions = createMemo(() => getModifierOptions());
 
 	return (
-		<div class="pt-stack">
-			<section class="pt-stack pt-stack--xs">
-				<span class="pt-popup-section-label">
+		<div class="pt-stack pt-stack--sm">
+			<section class="pt-popup-card">
+				<span class="pt-popup-card__title">
 					{t("settings.translation.modelSettings")}
 				</span>
-				<Card compact>
-					<CardBody>
-						<div class="pt-popup-grid">
-							<OptionSelect
-								size="sm"
-								label={t("settings.translation.inTextTranslateModel")}
-								options={modelOptions()}
-								value={settings.translate.inTextTranslateModel ?? ""}
-								onChange={(e) => {
-									const val = e.currentTarget.value;
-									updateSettings((draft) => {
-										draft.translate.inTextTranslateModel = val || undefined;
-									});
-								}}
-							/>
-							<OptionSelect
-								size="sm"
-								label={t("settings.translation.floatingTranslateModel")}
-								options={modelOptions()}
-								value={settings.translate.floatingTranslateModel ?? ""}
-								onChange={(e) => {
-									const val = e.currentTarget.value;
-									updateSettings((draft) => {
-										draft.translate.floatingTranslateModel = val || undefined;
-									});
-								}}
-							/>
-						</div>
-					</CardBody>
-				</Card>
+
+				<div class="pt-popup-row">
+					<span class="pt-popup-row__label">
+						{t("settings.translation.inTextTranslateModel")}
+					</span>
+					<div class="pt-popup-row__control pt-popup-row__control--stretch">
+						<Select
+							size="sm"
+							aria-label={t("settings.translation.inTextTranslateModel")}
+							options={modelOptions()}
+							value={settings.translate.inTextTranslateModel ?? ""}
+							onChange={(e) => {
+								const val = e.currentTarget.value;
+								updateSettings((draft) => {
+									draft.translate.inTextTranslateModel = val || undefined;
+								});
+							}}
+						/>
+					</div>
+				</div>
+
+				<div class="pt-popup-row">
+					<span class="pt-popup-row__label">
+						{t("settings.translation.floatingTranslateModel")}
+					</span>
+					<div class="pt-popup-row__control pt-popup-row__control--stretch">
+						<Select
+							size="sm"
+							aria-label={t("settings.translation.floatingTranslateModel")}
+							options={modelOptions()}
+							value={settings.translate.floatingTranslateModel ?? ""}
+							onChange={(e) => {
+								const val = e.currentTarget.value;
+								updateSettings((draft) => {
+									draft.translate.floatingTranslateModel = val || undefined;
+								});
+							}}
+						/>
+					</div>
+				</div>
 			</section>
 
-			<section class="pt-stack pt-stack--xs">
-				<span class="pt-popup-section-label">
+			<section class="pt-popup-card">
+				<span class="pt-popup-card__title">
 					{t("settings.translation.translationSettings")}
 				</span>
-				<Card compact>
-					<CardBody>
-						<SegmentedControl
-							size="sm"
-							full
-							aria-label={t("settings.translation.translateFullPage")}
-							value={settings.translate.translateFullPage ? "full" : "visible"}
-							onChange={(val) =>
-								updateSettings((draft) => {
-									draft.translate.translateFullPage = val === "full";
-								})
-							}
-							options={[
-								{
-									value: "full",
-									label: t("settings.translation.fullPage"),
-								},
-								{
-									value: "visible",
-									label: t("settings.translation.visible"),
-								},
-							]}
-						/>
 
+				<div class="pt-popup-row">
+					<span class="pt-popup-row__label">
+						{t("settings.translation.translationMode")}
+					</span>
+					<div class="pt-popup-row__control pt-popup-row__control--stretch">
 						<SegmentedControl
 							size="sm"
 							full
@@ -178,112 +168,158 @@ export default (props: OverallProps) => {
 								},
 							]}
 						/>
+					</div>
+				</div>
 
-						<div class="pt-popup-control-row">
-							<div class="pt-row pt-grow">
-								<Select
-									size="xs"
-									aria-label={t("settings.basic.selectionTranslateModifier")}
-									options={modifierOptions()}
-									value={settings.interactions.selectionTranslateModifier}
-									onChange={(e) => {
-										const val = e.currentTarget
-											.value as SelectionTranslateModifier;
-										updateSettings((draft) => {
-											draft.interactions.selectionTranslateModifier = val;
-										});
-									}}
-									style={{ width: "auto" }}
-								/>
-								<span class="pt-text-xs pt-muted pt-truncate">
-									{t("settings.translation.selectionTranslateHintSuffix")}
-								</span>
-							</div>
-							<Toggle
-								size="sm"
-								aria-label={t("settings.basic.selectionTranslateEnabled")}
-								checked={settings.interactions.selectionTranslateEnabled}
-								onChange={(e) => {
-									const checked = e.currentTarget.checked;
-									updateSettings((draft) => {
-										draft.interactions.selectionTranslateEnabled = checked;
-									});
-								}}
-							/>
-						</div>
-					</CardBody>
-				</Card>
+				<div class="pt-popup-row">
+					<span class="pt-popup-row__label">
+						{t("settings.translation.scopeCardLabel")}
+					</span>
+					<div class="pt-popup-row__control pt-popup-row__control--stretch">
+						<SegmentedControl
+							size="sm"
+							full
+							aria-label={t("settings.translation.translateFullPage")}
+							value={settings.translate.translateFullPage ? "full" : "visible"}
+							onChange={(val) =>
+								updateSettings((draft) => {
+									draft.translate.translateFullPage = val === "full";
+								})
+							}
+							options={[
+								{
+									value: "visible",
+									label: t("settings.translation.visible"),
+								},
+								{
+									value: "full",
+									label: t("settings.translation.fullPage"),
+								},
+							]}
+						/>
+					</div>
+				</div>
+
+				<div class="pt-popup-control-row">
+					<div class="pt-row pt-grow">
+						<Select
+							size="xs"
+							aria-label={t("settings.basic.selectionTranslateModifier")}
+							options={modifierOptions()}
+							value={settings.interactions.selectionTranslateModifier}
+							onChange={(e) => {
+								const val = e.currentTarget.value as SelectionTranslateModifier;
+								updateSettings((draft) => {
+									draft.interactions.selectionTranslateModifier = val;
+								});
+							}}
+							style={{ width: "auto" }}
+						/>
+						<span class="pt-text-xs pt-muted pt-truncate">
+							{t("settings.translation.selectionTranslateHintSuffix")}
+						</span>
+					</div>
+					<Toggle
+						size="sm"
+						aria-label={t("settings.basic.selectionTranslateEnabled")}
+						checked={settings.interactions.selectionTranslateEnabled}
+						onChange={(e) => {
+							const checked = e.currentTarget.checked;
+							updateSettings((draft) => {
+								draft.interactions.selectionTranslateEnabled = checked;
+							});
+						}}
+					/>
+				</div>
 			</section>
 
 			<Show when={props.domain}>
-				<section class="pt-stack pt-stack--xs">
-					<span class="pt-popup-section-label">
-						{t("popup.domainTimer.keepUntil")} · {props.domain}
-					</span>
-					<Card compact>
-						<CardBody>
-							<div class="pt-popup-timer-row">
-								<Clock
-									size={14}
-									strokeWidth={1.75}
-									class="pt-muted"
-									aria-hidden="true"
-								/>
-								<Select
-									size="sm"
-									aria-label={t("popup.domainTimer.keepUntil")}
-									value=""
-									onChange={(e) => {
-										handleTimerSelect(e.currentTarget.value);
-										e.currentTarget.value = "";
-									}}
-								>
-									<option value="" disabled>
-										{(() => {
-											const rem = remaining();
-											return rem !== undefined
-												? formatRemaining(rem)
-												: t("popup.domainTimer.selectPlaceholder");
-										})()}
-									</option>
-									{timerOptions.map((opt) => (
-										<option value={opt.value}>{opt.label}</option>
-									))}
-								</Select>
-								<Button
-									size="sm"
-									variant="danger"
-									iconOnly
-									disabled={remaining() === undefined}
-									aria-label={t("popup.domainTimer.clear")}
-									title={t("popup.domainTimer.clear")}
-									onClick={() => void setDomainTimer(0)}
-								>
-									<Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-								</Button>
-							</div>
-						</CardBody>
-					</Card>
+				<section class="pt-popup-card">
+					<div class="pt-between">
+						<span class="pt-popup-card__title">
+							{t("popup.domainTimer.keepUntil")}
+						</span>
+						<span class="pt-text-xs pt-mono pt-muted pt-truncate">
+							{props.domain}
+						</span>
+					</div>
+
+					<div class="pt-popup-timer-row">
+						<Clock
+							size={14}
+							strokeWidth={1.75}
+							class="pt-muted"
+							aria-hidden="true"
+						/>
+						<Select
+							size="sm"
+							aria-label={t("popup.domainTimer.keepUntil")}
+							value=""
+							onChange={(e) => {
+								handleTimerSelect(e.currentTarget.value);
+								e.currentTarget.value = "";
+							}}
+						>
+							<option value="" disabled>
+								{(() => {
+									const rem = remaining();
+									return rem !== undefined
+										? formatRemaining(rem)
+										: t("popup.domainTimer.selectPlaceholder");
+								})()}
+							</option>
+							{timerOptions.map((opt) => (
+								<option value={opt.value}>{opt.label}</option>
+							))}
+						</Select>
+						<Button
+							size="sm"
+							variant="danger"
+							iconOnly
+							disabled={remaining() === undefined}
+							aria-label={t("popup.domainTimer.clear")}
+							title={t("popup.domainTimer.clear")}
+							onClick={() => void setDomainTimer(0)}
+						>
+							<Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+						</Button>
+					</div>
 				</section>
 			</Show>
 
-			<section class="pt-stack pt-stack--xs">
-				<span class="pt-popup-section-label">
-					{t("settings.translation.styleTitle")}
-				</span>
-				<Card compact>
-					<CardBody>
-						<TranslationStyleControls
-							value={settings.general.translationStyle}
-							onChange={(style) => {
-								if (!style) return;
-								updateSettings((draft) => {
-									draft.general.translationStyle = style;
-								});
-							}}
-						/>
-					</CardBody>
-				</Card>
+			<section class="pt-popup-card">
+				<div class="pt-popup-style-row">
+					<span class="pt-popup-row__label">
+						{t("popup.global.quickStyle")}
+					</span>
+					<TranslationStyleControls
+						value={settings.general.translationStyle}
+						onChange={(style) => {
+							if (!style) return;
+							updateSettings((draft) => {
+								draft.general.translationStyle = style;
+							});
+						}}
+					/>
+					<span
+						class="pt-popup-style-chip"
+						style={{
+							"font-weight": settings.general.translationStyle.bold
+								? "600"
+								: undefined,
+							"font-style": settings.general.translationStyle.italic
+								? "italic"
+								: undefined,
+							"text-decoration": settings.general.translationStyle.underline
+								? "underline"
+								: undefined,
+							"background-color":
+								settings.general.translationStyle.background || undefined,
+						}}
+					>
+						Abc
+					</span>
+				</div>
 			</section>
 		</div>
 	);

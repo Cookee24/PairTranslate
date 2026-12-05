@@ -5,7 +5,6 @@ import { Button } from "~/components/Button";
 import { EmptyState } from "~/components/Card";
 import { Dialog } from "~/components/Dialog";
 import { SectionResetButton } from "~/components/settings/SectionResetButton";
-import { SettingsCard } from "~/components/settings/SettingsCard";
 import { Tooltip } from "~/components/Tooltip";
 import { WebsiteRuleEditor } from "~/components/website-rule/Editor";
 import { useSettings } from "~/hooks/settings";
@@ -104,150 +103,150 @@ export default (props: { navId: string }) => {
 				</div>
 			</header>
 
-			<SettingsCard title={t("options.websiteRules.title")} navId={props.navId}>
-				<Show
-					when={ruleMgmt.rules().length > 0}
-					fallback={
-						<EmptyState
-							icon={
-								<GlobeLock size={24} strokeWidth={1.75} aria-hidden="true" />
-							}
-							title={t("options.websiteRules.noRulesConfigured")}
-							description={t("options.websiteRules.noRulesDesc")}
-							action={
-								<Button
-									variant="primary"
-									size="sm"
-									onClick={() => ruleMgmt.handleAddRule()}
-								>
-									<Plus size={15} strokeWidth={1.75} aria-hidden="true" />
-									<span>{t("options.websiteRules.addRule")}</span>
-								</Button>
-							}
-						/>
-					}
-				>
-					<div class="pt-table-wrap">
-						<table class="pt-table">
-							<thead>
-								<tr>
-									<th>{t("options.websiteRules.urlPatterns")}</th>
-									<th>{t("options.websiteRules.translationMode")}</th>
-									<th>{t("options.websiteRules.languages")}</th>
-									<th class="pt-table__actions">
-										<span class="pt-sr-only">
-											{`${t("common.edit")}/${t("common.delete")}`}
-										</span>
-									</th>
-								</tr>
-							</thead>
-							<tbody>
-								<For each={ruleMgmt.rules()} keyed={false}>
-									{(entry) => (
-										<tr>
-											<td>
-												<div class="pt-row">
-													<Show
-														when={entry()[1].urlPatterns.length > 0}
-														fallback={
-															<span class="pt-muted pt-text-xs">
-																{t("websiteRule.noPatterns")}
-															</span>
-														}
-													>
-														<For each={entry()[1].urlPatterns} keyed={false}>
-															{(pattern) => (
-																<Badge
-																	size="xs"
-																	variant="accent"
-																	class="pt-mono"
-																>
-																	{pattern()}
-																</Badge>
-															)}
-														</For>
-													</Show>
-												</div>
-											</td>
-											<td>
-												<div class="pt-stack pt-stack--xs">
-													<Show
-														when={entry()[1].enableTranslation !== undefined}
-													>
-														<span class="pt-text-xs">
-															{t("options.websiteRules.translationEnabled")}:{" "}
-															<strong>
-																{entry()[1].enableTranslation
-																	? t("common.yes")
-																	: t("common.no")}
-															</strong>
+			<Show
+				when={ruleMgmt.rules().length > 0}
+				fallback={
+					<EmptyState
+						icon={<GlobeLock size={24} strokeWidth={1.75} aria-hidden="true" />}
+						title={t("options.websiteRules.noRulesConfigured")}
+						description={t("options.websiteRules.noRulesDesc")}
+						action={
+							<Button
+								variant="primary"
+								size="sm"
+								onClick={() => ruleMgmt.handleAddRule()}
+							>
+								<Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+								<span>{t("options.websiteRules.addRule")}</span>
+							</Button>
+						}
+					/>
+				}
+			>
+				<div class="pt-table-wrap">
+					<table class="pt-table">
+						<thead>
+							<tr>
+								<th>{t("options.websiteRules.urlPatterns")}</th>
+								<th>{t("options.websiteRules.translationMode")}</th>
+								<th>{t("options.websiteRules.languages")}</th>
+								<th class="pt-table__actions">
+									<span class="pt-sr-only">
+										{`${t("common.edit")}/${t("common.delete")}`}
+									</span>
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							<For each={ruleMgmt.rules()} keyed={false}>
+								{(entry) => (
+									<tr>
+										<td>
+											<div class="pt-row">
+												<Show
+													when={entry()[1].urlPatterns.length > 0}
+													fallback={
+														<span class="pt-muted pt-text-xs">
+															{t("websiteRule.noPatterns")}
 														</span>
-													</Show>
+													}
+												>
+													<For each={entry()[1].urlPatterns} keyed={false}>
+														{(pattern) => (
+															<Badge size="xs" variant="accent" class="pt-mono">
+																{pattern()}
+															</Badge>
+														)}
+													</For>
+												</Show>
+											</div>
+										</td>
+										<td>
+											<div class="pt-stack pt-stack--xs">
+												<Show when={entry()[1].enableTranslation !== undefined}>
 													<span class="pt-text-xs">
-														{t("options.websiteRules.translationMode")}:{" "}
+														{t("websiteRule.enableTranslation")}:{" "}
 														<strong>
-															{entry()[1].translateMode === "parallel"
-																? t("websiteRule.modeParallel")
-																: entry()[1].translateMode === "replace"
-																	? t("websiteRule.modeReplace")
-																	: t("common.globalDefault")}
+															{entry()[1].enableTranslation
+																? t("common.yes")
+																: t("common.no")}
 														</strong>
 													</span>
-												</div>
-											</td>
-											<td>
-												<span class="pt-text-xs pt-mono">
-													{entry()[1].sourceLang ||
-														t("settings.translation.autoDetect")}{" "}
-													→ {entry()[1].targetLang || t("common.globalDefault")}
+												</Show>
+												<span class="pt-text-xs">
+													{t("options.websiteRules.translationMode")}:{" "}
+													<strong>
+														{entry()[1].translateMode === "parallel"
+															? t("websiteRule.modeParallel")
+															: entry()[1].translateMode === "replace"
+																? t("websiteRule.modeReplace")
+																: t("common.globalDefault")}
+													</strong>
 												</span>
-											</td>
-											<td class="pt-table__actions">
-												<div class="pt-row">
-													<Tooltip tip={t("common.edit")}>
-														<Button
-															size="xs"
-															variant="ghost"
-															iconOnly
-															aria-label={`${t("common.edit")} #${entry()[0] + 1}`}
-															onClick={() =>
-																ruleMgmt.handleEditRule(entry()[0])
-															}
-														>
-															<Pencil
-																size={14}
-																strokeWidth={1.75}
-																aria-hidden="true"
-															/>
-														</Button>
-													</Tooltip>
-													<Tooltip tip={t("common.delete")}>
-														<Button
-															size="xs"
-															variant="ghost"
-															iconOnly
-															aria-label={`${t("common.delete")} #${entry()[0] + 1}`}
-															onClick={() =>
-																ruleMgmt.handleDeleteRule(entry()[0])
-															}
-														>
-															<Trash2
-																size={14}
-																strokeWidth={1.75}
-																aria-hidden="true"
-															/>
-														</Button>
-													</Tooltip>
-												</div>
-											</td>
-										</tr>
-									)}
-								</For>
-							</tbody>
-						</table>
-					</div>
-				</Show>
-			</SettingsCard>
+												<Show
+													when={entry()[1].floatingBallEnabled !== undefined}
+												>
+													<span class="pt-text-xs">
+														{t("settings.basic.floatingBallEnabled")}:{" "}
+														<strong>
+															{entry()[1].floatingBallEnabled
+																? t("common.show")
+																: t("common.hide")}
+														</strong>
+													</span>
+												</Show>
+											</div>
+										</td>
+										<td>
+											<span class="pt-text-xs pt-mono">
+												{entry()[1].sourceLang ||
+													t("settings.translation.autoDetect")}{" "}
+												→ {entry()[1].targetLang || t("common.globalDefault")}
+											</span>
+										</td>
+										<td class="pt-table__actions">
+											<div class="pt-row">
+												<Tooltip tip={t("common.edit")}>
+													<Button
+														size="xs"
+														variant="ghost"
+														iconOnly
+														aria-label={`${t("common.edit")} #${entry()[0] + 1}`}
+														onClick={() => ruleMgmt.handleEditRule(entry()[0])}
+													>
+														<Pencil
+															size={14}
+															strokeWidth={1.75}
+															aria-hidden="true"
+														/>
+													</Button>
+												</Tooltip>
+												<Tooltip tip={t("common.delete")}>
+													<Button
+														size="xs"
+														variant="ghost"
+														iconOnly
+														aria-label={`${t("common.delete")} #${entry()[0] + 1}`}
+														onClick={() =>
+															ruleMgmt.handleDeleteRule(entry()[0])
+														}
+													>
+														<Trash2
+															size={14}
+															strokeWidth={1.75}
+															aria-hidden="true"
+														/>
+													</Button>
+												</Tooltip>
+											</div>
+										</td>
+									</tr>
+								)}
+							</For>
+						</tbody>
+					</table>
+				</div>
+			</Show>
 
 			<Dialog
 				open={ruleMgmt.showModal()}

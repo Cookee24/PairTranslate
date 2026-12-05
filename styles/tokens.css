@@ -57,6 +57,10 @@
 
 		/* Focus Ring */
 		--pt-focus-ring: 0 0 0 2px var(--pt-bg-surface), 0 0 0 4px var(--pt-accent);
+
+		/* Segmented Control */
+		--pt-segmented-active-bg: #ffffff;
+		--pt-segmented-active-border: rgba(26, 27, 30, 0.08);
 	}
 
 	:host([data-theme="dark"]),
@@ -112,6 +116,10 @@
 		--pt-shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.58);
 
 		--pt-focus-ring: 0 0 0 2px var(--pt-bg-surface), 0 0 0 4px var(--pt-accent);
+
+		/* Segmented Control */
+		--pt-segmented-active-bg: #2e333e;
+		--pt-segmented-active-border: rgba(255, 255, 255, 0.14);
 	}
 
 	:root,

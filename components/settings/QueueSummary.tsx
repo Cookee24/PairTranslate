@@ -1,7 +1,7 @@
-import { Gauge } from "@lucide/solid";
+import { Gauge, Hash, Layers, Timer, Zap } from "@lucide/solid";
 import { createMemo, For, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
-import { MetricGrid, MetricItem } from "~/components/MetricGrid";
+import { Tooltip } from "~/components/Tooltip";
 import { t } from "~/utils/i18n";
 import type { QueueControlSettings, QueueOverride } from "~/utils/settings/def";
 
@@ -15,70 +15,83 @@ const QUEUE_FIELDS = [
 	{
 		key: "requestConcurrency",
 		labelKey: "settings.flowControl.requestConcurrency",
+		icon: () => <Zap size={11} strokeWidth={1.75} aria-hidden="true" />,
 	},
 	{
 		key: "tokensPerMinute",
 		labelKey: "settings.flowControl.tokensPerMinute",
+		icon: () => <Timer size={11} strokeWidth={1.75} aria-hidden="true" />,
 	},
 	{
 		key: "maxBatchSize",
 		labelKey: "settings.flowControl.maxBatchSize",
+		icon: () => <Layers size={11} strokeWidth={1.75} aria-hidden="true" />,
 	},
 	{
 		key: "maxTokensPerBatch",
 		labelKey: "settings.flowControl.maxTokensPerBatch",
+		icon: () => <Hash size={11} strokeWidth={1.75} aria-hidden="true" />,
 	},
 ] as const;
 
 export const QueueSummary = (props: QueueSummaryProps) => {
-	const hasOverride = createMemo(() => {
+	const overrideCount = createMemo(() => {
 		const queue = props.queue;
-		if (!queue) return false;
-		return QUEUE_FIELDS.some((field) => queue[field.key] !== undefined);
+		if (!queue) return 0;
+		return QUEUE_FIELDS.filter((field) => queue[field.key] !== undefined)
+			.length;
 	});
 
 	return (
-		<div
-			class={[
-				"pt-queue-box",
-				{ "pt-queue-box--compact": !hasOverride() },
-				props.class,
-			]}
-		>
-			<div class="pt-queue-box__head">
-				<span class="pt-queue-box__title">
-					<Gauge size={14} strokeWidth={1.75} aria-hidden="true" />
-					<span>{t("settings.services.flowControl.title")}</span>
-				</span>
-				<Badge variant={hasOverride() ? "accent" : "neutral"} size="xs">
-					{hasOverride()
-						? t("settings.llmModal.customService")
-						: t("settings.services.flowControl.usingGlobal")}
-				</Badge>
-			</div>
+		<div class={["pt-row", props.class]}>
+			<Show
+				when={overrideCount() > 0}
+				fallback={
+					<Tooltip tip={t("settings.services.flowControl.usingGlobal")}>
+						<Badge variant="neutral" size="xs">
+							<Gauge size={11} strokeWidth={1.75} aria-hidden="true" />
+							<span>{t("settings.services.flowControl.inheritedBadge")}</span>
+						</Badge>
+					</Tooltip>
+				}
+			>
+				<Tooltip
+					tip={t("settings.services.flowControl.overrideCount", [
+						String(overrideCount()),
+					])}
+				>
+					<span
+						class="pt-queue-summary__icon"
+						role="img"
+						aria-label={t("settings.services.flowControl.title")}
+					>
+						<Gauge size={13} strokeWidth={1.75} aria-hidden="true" />
+					</span>
+				</Tooltip>
 
-			<Show when={hasOverride()}>
-				<MetricGrid>
-					<For each={QUEUE_FIELDS} keyed={false}>
-						{(field) => {
-							const overrideVal = () => props.queue?.[field().key];
-							const fallbackVal = () => props.defaults[field().key];
-							const isCustom = () => overrideVal() !== undefined;
-							return (
-								<MetricItem
-									label={t(field().labelKey)}
-									value={String(overrideVal() ?? fallbackVal())}
-									hint={
-										isCustom()
-											? `${t("common.globalDefault")}: ${fallbackVal()}`
-											: t("common.globalDefault")
-									}
-									override={isCustom()}
-								/>
-							);
-						}}
-					</For>
-				</MetricGrid>
+				<For each={QUEUE_FIELDS} keyed={false}>
+					{(field) => {
+						const overrideVal = () => props.queue?.[field().key];
+						const fallbackVal = () => props.defaults[field().key];
+						const isCustom = () => overrideVal() !== undefined;
+						const displayVal = () =>
+							(overrideVal() ?? fallbackVal()).toLocaleString();
+						const tip = () => `${t(field().labelKey)}: ${displayVal()}`;
+						return (
+							<Tooltip tip={tip()}>
+								<Badge
+									variant={isCustom() ? "accent" : "neutral"}
+									outline={!isCustom()}
+									size="xs"
+									aria-label={tip()}
+								>
+									{field().icon()}
+									<span class="pt-tabular">{displayVal()}</span>
+								</Badge>
+							</Tooltip>
+						);
+					}}
+				</For>
 			</Show>
 		</div>
 	);

@@ -32,18 +32,25 @@
 	}
 
 	@media (min-width: 900px) {
+		.pt-options-shell {
+			padding-left: 240px;
+		}
+
 		.pt-sidebar {
-			position: sticky;
-			top: 0;
-			height: 100vh;
 			transform: none;
 			box-shadow: none;
-			flex-shrink: 0;
+			z-index: calc(var(--pt-z-dropdown) - 1);
 		}
 
 		.pt-sidebar-backdrop {
 			display: none;
 		}
+	}
+
+	.pt-sidebar__inner {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
 	}
 
 	.pt-sidebar__header {
@@ -69,9 +76,19 @@
 	}
 
 	.pt-sidebar__logo {
-		width: 24px;
-		height: 24px;
-		border-radius: var(--pt-radius-xs);
+		width: 26px;
+		height: 26px;
+		border-radius: var(--pt-radius-sm);
+		object-fit: cover;
+		flex-shrink: 0;
+	}
+
+	.pt-sidebar__footer {
+		padding: var(--pt-space-3);
+		border-top: 1px solid var(--pt-border-subtle);
+		display: flex;
+		flex-direction: column;
+		gap: var(--pt-space-2);
 		flex-shrink: 0;
 	}
 
@@ -521,6 +538,13 @@
 		color: var(--pt-ink);
 	}
 
+	.pt-queue-summary__icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--pt-accent);
+	}
+
 	.pt-inline-row {
 		display: flex;
 		align-items: center;
@@ -683,5 +707,44 @@
 		flex-wrap: wrap;
 		padding-top: var(--pt-space-3);
 		border-top: 1px solid var(--pt-border-subtle);
+	}
+
+	.pt-overview-grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: var(--pt-space-2);
+	}
+
+	@media (min-width: 600px) {
+		.pt-overview-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.pt-overview-item {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--pt-space-3);
+		padding: var(--pt-space-2) var(--pt-space-3);
+		border-radius: var(--pt-radius-sm);
+		border: 1px solid var(--pt-border-subtle);
+		background-color: var(--pt-bg-subtle);
+		min-width: 0;
+	}
+
+	.pt-overview-item__label {
+		font-size: var(--pt-text-xs);
+		color: var(--pt-ink-secondary);
+		flex-shrink: 0;
+	}
+
+	.pt-overview-item__value {
+		font-size: var(--pt-text-xs);
+		font-weight: 600;
+		color: var(--pt-ink);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 }

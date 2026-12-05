@@ -1,8 +1,8 @@
 import {
 	CircleDot,
+	ExternalLink,
 	Keyboard,
 	MousePointerClick,
-	TextCursorInput,
 } from "@lucide/solid";
 import { createMemo } from "solid-js";
 import { browser } from "#imports";
@@ -182,28 +182,6 @@ export default (props: { navId: string }) => {
 			</SettingsCard>
 
 			<SettingsCard
-				title={t("settings.interactions.triggersCardTitle")}
-				subtitle={t("settings.interactions.triggersCardDesc")}
-				icon={
-					<TextCursorInput size={16} strokeWidth={1.75} aria-hidden="true" />
-				}
-			>
-				<FormGrid gap="lg">
-					<SettingsToggle
-						label={t("settings.basic.inputTranslateEnabled")}
-						helperText={t("settings.basic.inputTranslateEnabledDesc")}
-						checked={settings.interactions.inputTranslateEnabled}
-						onChange={(e) => {
-							const checked = e.currentTarget.checked;
-							updateSettings((draft) => {
-								draft.interactions.inputTranslateEnabled = checked;
-							});
-						}}
-					/>
-				</FormGrid>
-			</SettingsCard>
-
-			<SettingsCard
 				title={t("settings.interactions.shortcutsCardTitle")}
 				subtitle={t("settings.interactions.shortcutsCardDesc")}
 				icon={<Keyboard size={16} strokeWidth={1.75} aria-hidden="true" />}
@@ -224,21 +202,34 @@ export default (props: { navId: string }) => {
 						}
 					/>
 
-					<FormField
-						isGroup
-						label={t("settings.basic.keyboardShortcutConfigure")}
-						helperText={t("settings.basic.keyboardShortcutConfigureDesc")}
-					>
-						<div>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={openShortcutSettings}
-							>
-								{t("common.configure")}
-							</Button>
+					<SettingsToggle
+						label={t("settings.basic.inputTranslateEnabled")}
+						helperText={t("settings.basic.inputTranslateEnabledDesc")}
+						checked={settings.interactions.inputTranslateEnabled}
+						onChange={(e) => {
+							const checked = e.currentTarget.checked;
+							updateSettings((draft) => {
+								draft.interactions.inputTranslateEnabled = checked;
+							});
+						}}
+					/>
+
+					<hr class="pt-divider" />
+
+					<div class="pt-between">
+						<div class="pt-stack pt-stack--xs pt-grow">
+							<span class="pt-field__label">
+								{t("settings.basic.keyboardShortcutConfigure")}
+							</span>
+							<span class="pt-field__hint">
+								{t("settings.basic.keyboardShortcutConfigureDesc")}
+							</span>
 						</div>
-					</FormField>
+						<Button variant="outline" size="sm" onClick={openShortcutSettings}>
+							<span>{t("common.configure")}</span>
+							<ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
+						</Button>
+					</div>
 				</FormGrid>
 			</SettingsCard>
 		</div>

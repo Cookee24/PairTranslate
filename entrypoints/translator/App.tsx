@@ -1,6 +1,8 @@
 import {
-	ArrowRight,
+	ArrowLeftRight,
 	Check,
+	ClipboardPaste,
+	Code2,
 	Copy,
 	History,
 	Languages,
@@ -44,6 +46,7 @@ import {
 interface TranslationRequest {
 	text: string;
 	modelId: string;
+	sourceLang: string;
 	targetLang: string;
 }
 
@@ -56,6 +59,7 @@ const TranslatorApp = () => {
 	});
 
 	const [selectedModelId, setSelectedModelId] = createSignal<string>("");
+	const [selectedSourceLang, setSelectedSourceLang] = createSignal<string>("");
 	const [selectedTargetLang, setSelectedTargetLang] = createSignal<string>("");
 	const [draftText, setDraftText] = createSignal("");
 	const [inputError, setInputError] = createSignal("");
@@ -125,9 +129,21 @@ const TranslatorApp = () => {
 		return modelOptions().find((o) => !o.disabled)?.value ?? "";
 	});
 
+	const effectiveSourceLang = createMemo(
+		() => selectedSourceLang() || settings.translate.sourceLang,
+	);
+
 	const effectiveTargetLang = createMemo(
 		() => selectedTargetLang() || settings.translate.targetLang,
 	);
+
+	const sourceLangOptions = createMemo<SelectOption[]>(() => [
+		{ value: "auto", label: t("settings.translation.autoDetect") },
+		...SUPPORTED_LANGUAGES.map((lang) => ({
+			value: lang.code,
+			label: `${lang.nativeName} (${lang.name})`,
+		})),
+	]);
 
 	const targetLangOptions = createMemo<SelectOption[]>(() =>
 		SUPPORTED_LANGUAGES.map((lang) => ({
@@ -140,7 +156,7 @@ const TranslatorApp = () => {
 		stream: true,
 		promptId: "translate",
 		modelId: () => activeRequest()?.modelId ?? effectiveModelId(),
-		srcLang: () => settings.translate.sourceLang,
+		srcLang: () => activeRequest()?.sourceLang ?? effectiveSourceLang(),
 		dstLang: () => activeRequest()?.targetLang ?? effectiveTargetLang(),
 	});
 
@@ -183,18 +199,51 @@ const TranslatorApp = () => {
 		}
 		setInputError("");
 		const modelId = effectiveModelId();
+		const sourceLang = effectiveSourceLang();
 		const targetLang = effectiveTargetLang();
 		const prev = activeRequest();
 		if (
 			prev &&
 			prev.text === trimmed &&
 			prev.modelId === modelId &&
+			prev.sourceLang === sourceLang &&
 			prev.targetLang === targetLang
 		) {
 			translation.retry();
 			return;
 		}
-		setActiveRequest({ text: trimmed, modelId, targetLang });
+		setActiveRequest({ text: trimmed, modelId, sourceLang, targetLang });
+	};
+
+	const handleSwapLanguages = () => {
+		const src = effectiveSourceLang();
+		const dst = effectiveTargetLang();
+		if (src === "auto") return;
+		setSelectedSourceLang(dst);
+		setSelectedTargetLang(src);
+		persistPreferences(effectiveModelId(), src);
+		const translated = translation.data();
+		if (translated) {
+			setDraftText(translated);
+			setActiveRequest({
+				text: translated,
+				modelId: effectiveModelId(),
+				sourceLang: dst,
+				targetLang: src,
+			});
+		}
+	};
+
+	const handlePaste = async () => {
+		try {
+			const clip = await navigator.clipboard.readText();
+			if (clip) {
+				setDraftText(clip);
+				setInputError("");
+			}
+		} catch (error) {
+			console.error("Failed to read clipboard:", error);
+		}
 	};
 
 	const handleCopy = async () => {
@@ -231,6 +280,7 @@ const TranslatorApp = () => {
 				item.modelId && settings.services[item.modelId]
 					? item.modelId
 					: effectiveModelId(),
+			sourceLang: effectiveSourceLang(),
 			targetLang: item.targetLang || effectiveTargetLang(),
 		});
 	};
@@ -265,7 +315,7 @@ const TranslatorApp = () => {
 				<div class="pt-translator-toolbar__controls">
 					<Select
 						size="sm"
-						class="pt-translator-toolbar__select"
+						class="pt-translator-toolbar__select pt-translator-toolbar__select--model"
 						aria-label={t("translatorWindow.placeholders.model")}
 						options={modelOptions()}
 						value={effectiveModelId()}
@@ -276,35 +326,53 @@ const TranslatorApp = () => {
 						}}
 					/>
 
-					<ArrowRight
-						size={14}
-						strokeWidth={1.75}
-						class="pt-translator-toolbar__arrow"
-						aria-hidden="true"
-					/>
+					<div class="pt-translator-toolbar__lang-group">
+						<Select
+							size="sm"
+							class="pt-translator-toolbar__select"
+							aria-label={t("translatorWindow.labels.sourceLanguage")}
+							options={sourceLangOptions()}
+							value={effectiveSourceLang()}
+							onChange={(e) => setSelectedSourceLang(e.currentTarget.value)}
+						/>
 
-					<Select
-						size="sm"
-						class="pt-translator-toolbar__select"
-						aria-label={t("settings.translation.targetLanguage")}
-						options={targetLangOptions()}
-						value={effectiveTargetLang()}
-						onChange={(e) => {
-							const next = e.currentTarget.value;
-							setSelectedTargetLang(next);
-							persistPreferences(effectiveModelId(), next);
-						}}
-					/>
+						<Button
+							size="xs"
+							variant="ghost"
+							iconOnly
+							disabled={effectiveSourceLang() === "auto"}
+							aria-label={t("translatorWindow.labels.swapLanguages")}
+							title={t("translatorWindow.labels.swapLanguages")}
+							onClick={handleSwapLanguages}
+						>
+							<ArrowLeftRight size={14} strokeWidth={1.75} aria-hidden="true" />
+						</Button>
 
+						<Select
+							size="sm"
+							class="pt-translator-toolbar__select"
+							aria-label={t("settings.translation.targetLanguage")}
+							options={targetLangOptions()}
+							value={effectiveTargetLang()}
+							onChange={(e) => {
+								const next = e.currentTarget.value;
+								setSelectedTargetLang(next);
+								persistPreferences(effectiveModelId(), next);
+							}}
+						/>
+					</div>
+				</div>
+
+				<div class="pt-translator-toolbar__actions">
 					<Button
 						size="sm"
 						variant={renderMarkdown() ? "primary" : "outline"}
 						aria-pressed={renderMarkdown() ? "true" : "false"}
 						aria-label={t("translatorWindow.controls.toggleMarkdown")}
-						title={t("translatorWindow.controls.toggleMarkdown")}
 						onClick={() => setRenderMarkdown((prev) => !prev)}
 					>
-						MD
+						<Code2 size={14} strokeWidth={1.75} aria-hidden="true" />
+						<span>{t("translatorWindow.labels.markdown")}</span>
 					</Button>
 
 					<Button
@@ -339,6 +407,19 @@ const TranslatorApp = () => {
 										String(draftText().length),
 									])}
 								</span>
+								<Button
+									size="xs"
+									variant="ghost"
+									aria-label={t("translatorWindow.labels.paste")}
+									onClick={() => void handlePaste()}
+								>
+									<ClipboardPaste
+										size={13}
+										strokeWidth={1.75}
+										aria-hidden="true"
+									/>
+									<span>{t("translatorWindow.labels.paste")}</span>
+								</Button>
 								<Show when={draftText().length > 0}>
 									<Button
 										size="xs"

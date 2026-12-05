@@ -21,6 +21,17 @@ openTranslatorWindow = "翻訳ポップアップを開く"
 global = "全般"
 website = "このサイト"
 
+[popup.global]
+quickStyle = "スタイル"
+
+[popup.website]
+matchedRule = "専用ルール有効"
+noRuleYet = "グローバル設定を使用中"
+createRule = "このサイトのルールを作成"
+moreSettings = "URLパターンと詳細設定"
+manageAllRules = "設定ですべてのルールを管理"
+globalManual = "グローバル (手動)"
+
 [translatorWindow]
 [translatorWindow.title]
 main = "ポップアップ翻訳"
@@ -63,6 +74,10 @@ streaming = "生成中"
 charCount = "$1 文字"
 source = "原文"
 translation = "翻訳"
+sourceLanguage = "元の言語"
+swapLanguages = "言語を入れ替え"
+paste = "貼り付け"
+markdown = "Markdown"
 
 # Common UI Elements
 
@@ -107,6 +122,15 @@ openMenu = "メニューを開く"
 closeMenu = "メニューを閉じる"
 resetSection = "セクションをリセット"
 
+replace = "置換"
+paused = "一時停止"
+show = "表示"
+hide = "非表示"
+turnOn = "オン"
+turnOff = "オフ"
+advanced = "詳細設定"
+notConfigured = "未設定"
+
 [popup.domainTimer]
 keepUntil = "翻訳を維持する期限"
 selectPlaceholder = "時間を選択"
@@ -139,6 +163,11 @@ statusCardTitle = "拡張機能のステータス"
 statusCardDesc = "Webページ全体で PairTranslate を有効または無効にします。"
 appearanceCardTitle = "外観とフィードバック"
 appearanceCardDesc = "インターフェーステーマとページ内翻訳の進捗表示をカスタマイズします。"
+
+overviewReady = "準備完了"
+overviewMissingExplain = "解説機能には LLM サービスが必要です"
+goToServices = "サービスを設定"
+goToTranslation = "モデルを割り当て"
 
 [settings.interactions]
 title = "操作・ショートカット"
@@ -281,6 +310,12 @@ translateFullPage = "翻訳範囲"
 translateFullPageDesc = "チェックするとページ全体のコンテンツを翻訳します。チェックしないと、表示されているコンテンツのみを翻訳します"
 selectionTranslateEnabled = "$1 + マウスクリック/ドラッグで翻訳"
 selectionTranslateHintSuffix = "+ マウスクリック/ドラッグで翻訳"
+stylePreviewLabel = "リアルタイムプレビュー"
+stylePreviewOriginal = "PairTranslate displays translations alongside the original text."
+stylePreviewTranslated = "PairTranslate は原文の横に翻訳を表示します。"
+explainRequiresLlm = "LLM サービスが必要です"
+scopeCardLabel = "翻訳範囲"
+
 [settings.flowControl]
 title = "フロー制御"
 description = "翻訳キュー全体のスループットやキャッシュポリシーを調整します。"
@@ -300,6 +335,9 @@ title = "フロー制御設定"
 description = "このサービス専用のフロー制御上限を設定します。空欄のままにするとグローバル設定を引き継ぎます。"
 usingGlobal = "グローバル設定を使用"
 reset = "設定をリセット"
+
+inheritedBadge = "グローバル制限"
+overrideCount = "$1 件のカスタム制限"
 
 [settings.llmServices]
 title = "LLMサービス"
@@ -337,6 +375,9 @@ thinkingBudget = "推論予算"
 thinkingBudgetDefault = "デフォルト"
 customService = "カスタム"
 extraBody = "追加リクエストボディ"
+
+extraBodyDesc = "API リクエストにマージされる任意の JSON オブジェクト"
+advancedSection = "詳細パラメータとレート制限"
 
 [settings.llmModal.thinkingBudgetOptions]
 off = "オフ"
@@ -528,6 +569,14 @@ textExplanation = "本文の説明"
 examples = "例文"
 translation = "翻訳"
 reasoning = "推論"
+[floatingTranslator.actions]
+switchToTranslate = "翻訳"
+switchToExplain = "解説"
+openSettings = "設定を開く"
+
+[progress]
+activeSummary = "$1 実行中 · $2 待機中"
+
 [errors]
 modelNotFound = "設定にID '$1' のモデルが見つかりません"
 missingApiSpec = "モデル '$1' にAPI仕様がありません"

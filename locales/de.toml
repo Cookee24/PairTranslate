@@ -21,6 +21,17 @@ openTranslatorWindow = "Übersetzer-Popup öffnen"
 global = "Global"
 website = "Diese Seite"
 
+[popup.global]
+quickStyle = "Stil"
+
+[popup.website]
+matchedRule = "Eigene Regel aktiv"
+noRuleYet = "Globale Standards aktiv"
+createRule = "Für diese Website anpassen"
+moreSettings = "Muster & erweiterte Optionen"
+manageAllRules = "Alle Regeln in den Einstellungen verwalten"
+globalManual = "Global (Manuell)"
+
 [translatorWindow]
 [translatorWindow.title]
 main = "Pop-up-Übersetzer"
@@ -63,6 +74,10 @@ streaming = "Streaming"
 charCount = "$1 Zeichen"
 source = "Quelle"
 translation = "Übersetzung"
+sourceLanguage = "Ausgangssprache"
+swapLanguages = "Sprachen tauschen"
+paste = "Einfügen"
+markdown = "Markdown"
 
 # Common UI Elements
 
@@ -107,6 +122,15 @@ no = "Nein"
 openMenu = "Menü öffnen"
 closeMenu = "Menü schließen"
 
+replace = "Ersetzen"
+paused = "Pausiert"
+show = "Anzeigen"
+hide = "Ausblenden"
+turnOn = "Ein"
+turnOff = "Aus"
+advanced = "Erweitert"
+notConfigured = "Nicht konfiguriert"
+
 [popup.domainTimer]
 keepUntil = "Übersetzung aktiviert lassen bis"
 selectPlaceholder = "Dauer auswählen"
@@ -139,6 +163,11 @@ statusCardTitle = "Erweiterungsstatus"
 statusCardDesc = "Hauptschalter zum Aktivieren oder Deaktivieren von PairTranslate auf Webseiten."
 appearanceCardTitle = "Design & Feedback"
 appearanceCardDesc = "Oberflächendesign und Fortschrittsanzeige für Seitenübersetzungen anpassen."
+
+overviewReady = "Bereit"
+overviewMissingExplain = "Für Erklärungen ist ein LLM-Dienst nötig"
+goToServices = "Dienste konfigurieren"
+goToTranslation = "Modelle zuweisen"
 
 [settings.interactions]
 title = "Interaktionen & Kurzbefehle"
@@ -281,6 +310,12 @@ translateFullPage = "Übersetzungsbereich"
 translateFullPageDesc = "Wenn aktiviert, wird der gesamte Seiteninhalt übersetzt; wenn deaktiviert, wird nur der sichtbare Inhalt übersetzt"
 selectionTranslateEnabled = "$1 + Mausklick/Ziehen zum Übersetzen"
 selectionTranslateHintSuffix = "+ Mausklick/Ziehen zum Übersetzen"
+stylePreviewLabel = "Live-Vorschau"
+stylePreviewOriginal = "PairTranslate displays translations alongside the original text."
+stylePreviewTranslated = "Übersetzungen erscheinen direkt neben dem Originaltext."
+explainRequiresLlm = "Erfordert einen LLM-Dienst"
+scopeCardLabel = "Bereich"
+
 [settings.flowControl]
 title = "Durchsatzsteuerung"
 description = "Passen Sie den globalen Warteschlangen-Durchsatz, Durchsatzgrenzen und das Caching für jedes Übersetzungsmodell an."
@@ -300,6 +335,9 @@ title = "Durchsatzsteuerungseinstellungen"
 description = "Passen Sie die Durchsatzsteuerungsgrenzen dieses Dienstes an. Leeren Sie Felder, um die globalen Standardwerte zu erben."
 usingGlobal = "Verwenden Sie globale Standardwerte"
 reset = "Felder zurücksetzen"
+
+inheritedBadge = "Globale Limits"
+overrideCount = "$1 eigene(s) Limit(s)"
 
 [settings.llmServices]
 title = "LLM-Dienste"
@@ -337,6 +375,9 @@ thinkingBudget = "Denkbudget"
 thinkingBudgetDefault = "Standard"
 customService = "Benutzerdefiniert"
 extraBody = "Zusätzlicher Body"
+
+extraBodyDesc = "Optionales JSON-Objekt für den API-Request"
+advancedSection = "Erweiterte Parameter & Ratenlimits"
 
 [settings.llmModal.thinkingBudgetOptions]
 off = "Aus"
@@ -528,6 +569,14 @@ textExplanation = "Texterklärung"
 examples = "Beispiele"
 translation = "Übersetzung"
 reasoning = "Begründung"
+[floatingTranslator.actions]
+switchToTranslate = "Übersetzen"
+switchToExplain = "Erklären"
+openSettings = "Einstellungen öffnen"
+
+[progress]
+activeSummary = "$1 aktiv · $2 wartend"
+
 [errors]
 modelNotFound = "Modell mit ID '$1' nicht in Einstellungen gefunden"
 missingApiSpec = "Modell '$1' hat keine API-Spezifikation"

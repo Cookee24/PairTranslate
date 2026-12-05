@@ -7,6 +7,7 @@ import {
 	Match,
 	Switch,
 } from "solid-js";
+import { browser } from "#imports";
 import { Button } from "~/components/Button";
 import { SegmentedControl } from "~/components/SegmentedControl";
 import { Spinner } from "~/components/Spinner";
@@ -58,40 +59,36 @@ const PopupContent = () => {
 		<>
 			<header class="pt-popup-header">
 				<div class="pt-popup-brand">
-					<span
-						class={[
-							"pt-popup-brand__dot",
-							{ "pt-popup-brand__dot--active": settings.general.enabled },
-						]}
-						aria-hidden="true"
+					<img
+						src={browser.runtime.getURL("/icons/48.png")}
+						alt=""
+						class="pt-popup-brand__icon"
 					/>
 					<span class="pt-popup-brand__title">{t("meta.name")}</span>
 				</div>
 
 				<div class="pt-popup-header__actions">
-					<Tooltip
-						tip={
+					<button
+						type="button"
+						class={[
+							"pt-popup-power",
+							{ "pt-popup-power--on": settings.general.enabled },
+						]}
+						aria-pressed={settings.general.enabled ? "true" : "false"}
+						aria-label={
 							settings.general.enabled
 								? t("common.enabled")
 								: t("common.disabled")
 						}
-						position="bottom"
+						onClick={handleToggleEnabled}
 					>
-						<Button
-							size="sm"
-							iconOnly
-							variant={settings.general.enabled ? "primary" : "ghost"}
-							aria-pressed={settings.general.enabled ? "true" : "false"}
-							aria-label={
-								settings.general.enabled
-									? t("common.enabled")
-									: t("common.disabled")
-							}
-							onClick={handleToggleEnabled}
-						>
-							<Power size={15} strokeWidth={1.75} aria-hidden="true" />
-						</Button>
-					</Tooltip>
+						<Power size={12} strokeWidth={2} aria-hidden="true" />
+						<span>
+							{settings.general.enabled
+								? t("common.enabled")
+								: t("common.paused")}
+						</span>
+					</button>
 
 					<Tooltip
 						tip={t("popup.navigation.openTranslatorWindow")}

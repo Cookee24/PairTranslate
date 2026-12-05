@@ -1,4 +1,7 @@
-import { Palette, Power, Sparkles } from "@lucide/solid";
+import { ArrowRight, Palette, Power, Sparkles } from "@lucide/solid";
+import { createMemo, Show } from "solid-js";
+import { Alert } from "~/components/Alert";
+import { Button } from "~/components/Button";
 import { SegmentedControl } from "~/components/SegmentedControl";
 import { FormField } from "~/components/settings/FormField";
 import { FormGrid } from "~/components/settings/FormGrid";
@@ -6,11 +9,16 @@ import { SectionResetButton } from "~/components/settings/SectionResetButton";
 import { SettingsCard } from "~/components/settings/SettingsCard";
 import { SettingsToggle } from "~/components/settings/SettingsToggle";
 import { TranslationStyleControls } from "~/components/settings/TranslationStyleControls";
+import type { OptionsRoute } from "~/hooks/hash-route";
 import { useSettings } from "~/hooks/settings";
 import { t } from "~/utils/i18n";
 import { generateGeneralSettings } from "~/utils/settings";
+import { selectServicesByType } from "~/utils/settings/services";
 
-export default (props: { navId: string }) => {
+export default (props: {
+	navId: string;
+	onNavigate?: (route: OptionsRoute) => void;
+}) => {
 	const { settings, updateSettings } = useSettings();
 
 	const handleReset = () => {
@@ -18,6 +26,14 @@ export default (props: { navId: string }) => {
 			draft.general = generateGeneralSettings();
 		});
 	};
+
+	const hasLlmService = createMemo(
+		() =>
+			Object.keys(selectServicesByType(settings.services, "llm")).length > 0,
+	);
+
+	const getServiceName = (id?: string) =>
+		(id ? settings.services[id]?.name : undefined) || t("common.notConfigured");
 
 	return (
 		<div class="pt-stack pt-stack--lg" data-section={props.navId}>
@@ -39,7 +55,7 @@ export default (props: { navId: string }) => {
 				icon={<Power size={16} strokeWidth={1.75} aria-hidden="true" />}
 				navId={props.navId}
 			>
-				<FormGrid>
+				<FormGrid gap="md">
 					<SettingsToggle
 						label={t("settings.basic.enableExtension")}
 						helperText={t("settings.basic.enableExtensionDesc")}
@@ -51,6 +67,59 @@ export default (props: { navId: string }) => {
 							});
 						}}
 					/>
+
+					<div class="pt-overview-grid">
+						<div class="pt-overview-item">
+							<span class="pt-overview-item__label">
+								{t("settings.translation.inTextTranslateModel")}
+							</span>
+							<span class="pt-overview-item__value">
+								{getServiceName(settings.translate.inTextTranslateModel)}
+							</span>
+						</div>
+						<div class="pt-overview-item">
+							<span class="pt-overview-item__label">
+								{t("settings.translation.floatingExplainModel")}
+							</span>
+							<span class="pt-overview-item__value">
+								{getServiceName(settings.translate.floatingExplainModel)}
+							</span>
+						</div>
+					</div>
+
+					<Show
+						when={!hasLlmService() || !settings.translate.floatingExplainModel}
+					>
+						<Alert
+							variant="info"
+							size="sm"
+							description={t("settings.general.overviewMissingExplain")}
+							actions={
+								<Show when={props.onNavigate}>
+									{(nav) => (
+										<Button
+											size="xs"
+											variant="outline"
+											onClick={() =>
+												nav()(hasLlmService() ? "translation" : "services")
+											}
+										>
+											<span>
+												{hasLlmService()
+													? t("settings.general.goToTranslation")
+													: t("settings.general.goToServices")}
+											</span>
+											<ArrowRight
+												size={12}
+												strokeWidth={1.75}
+												aria-hidden="true"
+											/>
+										</Button>
+									)}
+								</Show>
+							}
+						/>
+					</Show>
 				</FormGrid>
 			</SettingsCard>
 
@@ -105,10 +174,10 @@ export default (props: { navId: string }) => {
 			>
 				<FormField
 					isGroup
-					label={t("settings.translation.styleTitle")}
 					helperText={t("settings.translation.styleBackgroundDesc")}
 				>
 					<TranslationStyleControls
+						showPreview
 						value={settings.general.translationStyle}
 						onChange={(style) => {
 							if (!style) return;

@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from "@lucide/solid";
+import { ChevronDown, Eye, EyeOff } from "@lucide/solid";
 import {
 	createEffect,
 	createMemo,
@@ -46,6 +46,7 @@ export default (props: TraditionalModalProps) => {
 	const [apiKey, setApiKey] = createSignal("");
 	const [showApiKey, setShowApiKey] = createSignal(false);
 	const [queue, setQueue] = createSignal<QueueOverride | undefined>(undefined);
+	const [advancedOpen, setAdvancedOpen] = createSignal(false);
 	const [validationErrors, setValidationErrors] =
 		createSignal<z.ZodError | null>(null);
 
@@ -60,6 +61,7 @@ export default (props: TraditionalModalProps) => {
 			setApiKey(initial?.apiKey ?? "");
 			setShowApiKey(false);
 			setQueue(initial?.queue ? structuredClone(initial.queue) : undefined);
+			setAdvancedOpen(Boolean(initial?.queue));
 			setValidationErrors(null);
 		},
 	);
@@ -248,12 +250,35 @@ export default (props: TraditionalModalProps) => {
 					</FormField>
 				</Show>
 
-				<QueueOverrideFields
-					value={queue()}
-					defaults={settings.queue}
-					errors={queueErrors()}
-					onChange={setQueue}
-				/>
+				<div
+					class={["pt-disclosure", { "pt-disclosure--open": advancedOpen() }]}
+				>
+					<button
+						type="button"
+						class="pt-disclosure__trigger"
+						aria-expanded={advancedOpen() ? "true" : "false"}
+						onClick={() => setAdvancedOpen((prev) => !prev)}
+					>
+						<span>{t("settings.services.flowControl.title")}</span>
+						<ChevronDown
+							size={15}
+							strokeWidth={1.75}
+							class="pt-disclosure__chevron"
+							aria-hidden="true"
+						/>
+					</button>
+
+					<Show when={advancedOpen()}>
+						<div class="pt-disclosure__body">
+							<QueueOverrideFields
+								value={queue()}
+								defaults={settings.queue}
+								errors={queueErrors()}
+								onChange={setQueue}
+							/>
+						</div>
+					</Show>
+				</div>
 			</form>
 		</Dialog>
 	);

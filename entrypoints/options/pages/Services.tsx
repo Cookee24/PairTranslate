@@ -222,7 +222,7 @@ export default (props: { navId: string }) => {
 		service: TraditionalService,
 	) => (
 		<div class="pt-stack pt-stack--sm">
-			<Show when={service.baseUrl || service.region || service.apiKey}>
+			<Show when={service.baseUrl || service.region}>
 				<dl class="pt-service-meta">
 					<Show when={service.baseUrl}>
 						{(url) => (
@@ -268,7 +268,17 @@ export default (props: { navId: string }) => {
 				</dl>
 			</Show>
 
-			<QueueSummary queue={service.queue} defaults={settings.queue} />
+			<div class="pt-service-card__badges">
+				<Show when={!service.baseUrl && !service.region && service.apiKey}>
+					<Badge size="xs" variant="success">
+						<KeyRound size={11} strokeWidth={1.75} aria-hidden="true" />
+						<span>
+							{t("settings.traditionalServices.serviceDetails.apiKey")}
+						</span>
+					</Badge>
+				</Show>
+				<QueueSummary queue={service.queue} defaults={settings.queue} />
+			</div>
 		</div>
 	);
 
