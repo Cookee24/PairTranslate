@@ -1,18 +1,68 @@
-import { createEffect, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	createContext,
+	createEffect,
+	createSignal,
+	onSettled,
+	Show,
+	useContext,
+} from "solid-js";
 import { browser } from "#imports";
 import { useSettings } from "~/hooks/settings";
 import { createTranslationStyle } from "~/hooks/translation-style";
 import { useWebsiteRule } from "~/hooks/website-rule";
 import {
 	DATA_CONTAINER,
-	DATA_GRABBING_CONTAINER,
 	DATA_HIDE,
-	DATA_PREVENT_SCROLL,
 	DATA_STYLE,
 	DATA_TRANSLATED,
 	DATA_TRANSLATION_ICON,
 	DATA_TRANSLATION_TEXT,
 } from "~/utils/constants";
+
+interface PageStyleContextValue {
+	acquire: () => () => void;
+}
+
+const PageStyleContext = createContext<PageStyleContextValue | null>(null);
+
+/**
+ * Mounts host-page translation stylesheets on demand only while at least one
+ * in-text translation consumer is active.
+ */
+export const PageStyleProvider = (props: { children: JSX.Element }) => {
+	const [demands, setDemands] = createSignal<symbol[]>([]);
+
+	const acquire = () => {
+		const token = Symbol();
+		setDemands((prev) => [...prev, token]);
+		return () => {
+			setDemands((prev) => prev.filter((item) => item !== token));
+		};
+	};
+
+	return (
+		<PageStyleContext value={{ acquire }}>
+			{props.children}
+			<Show when={demands().length > 0}>
+				<ContentStyle />
+				<KatexStyle />
+				<TranslationStyle />
+			</Show>
+		</PageStyleContext>
+	);
+};
+
+export const usePageStyles = (active: Accessor<boolean> = () => true) => {
+	const ctx = useContext(PageStyleContext);
+	if (!ctx) return;
+
+	createEffect(active, (isActive) => {
+		if (!isActive) return;
+		return ctx.acquire();
+	});
+};
 
 export const ContentStyle = () => {
 	onSettled(() => {
@@ -24,13 +74,6 @@ export const ContentStyle = () => {
 [${DATA_TRANSLATED}] { 
 	-webkit-line-clamp: unset !important; 
 	max-height: unset !important; 
-}
-[${DATA_PREVENT_SCROLL}] {
-	overflow: hidden !important;
-}
-[${DATA_GRABBING_CONTAINER}] {
-	cursor: grabbing !important;
-	user-select: none !important;
 }
 [${DATA_HIDE}] {
 	display: none !important;

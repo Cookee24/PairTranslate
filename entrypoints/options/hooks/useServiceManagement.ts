@@ -1,10 +1,4 @@
-import {
-	type Accessor,
-	createMemo,
-	createSignal,
-	deep,
-	snapshot,
-} from "solid-js";
+import { type Accessor, createMemo, createSignal, snapshot } from "solid-js";
 import type { ServiceSettings, ServicesSettings } from "~/utils/settings";
 
 export interface UseServiceManagementReturn<T extends ServiceSettings> {
@@ -27,7 +21,7 @@ export function useServiceManagement<T extends ServiceSettings>(
 		[string, T] | undefined
 	>();
 
-	const services = createMemo(() => Object.entries(deep(getServices())));
+	const services = createMemo(() => Object.entries(getServices()));
 
 	const handleAddService = () => {
 		setEditingService(undefined);

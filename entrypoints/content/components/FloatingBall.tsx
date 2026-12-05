@@ -2,10 +2,9 @@ import { Check, Loader } from "@lucide/solid";
 import { createSignal, onCleanup, Show } from "solid-js";
 import { browser } from "#imports";
 import { Button } from "~/components/Button";
-import { onElementEvent } from "~/hooks/interactions";
+import { acquireDragLock, onElementEvent } from "~/hooks/interactions";
 import { useProgressIndicator } from "~/hooks/progress-indicator";
 import { useSettings } from "~/hooks/settings";
-import { DATA_PREVENT_SCROLL } from "~/utils/constants";
 import { t } from "~/utils/i18n";
 
 export interface FloatingBallProps {
@@ -37,6 +36,7 @@ export default (props: FloatingBallProps) => {
 		activeCleanup?.();
 		const initialTopPx = (topVh() / 100) * window.innerHeight;
 		let moved = false;
+		let releaseDragLock: (() => void) | undefined;
 
 		const handleMove = (clientX: number, clientY: number) => {
 			if (!moved) {
@@ -44,7 +44,7 @@ export default (props: FloatingBallProps) => {
 				if (dist <= 4) return;
 				moved = true;
 				setDragging(true);
-				document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
+				releaseDragLock = acquireDragLock({ preventScroll: true });
 			}
 
 			const nextVh = clampVh(
@@ -67,7 +67,8 @@ export default (props: FloatingBallProps) => {
 			document.removeEventListener("mouseup", finish);
 			document.removeEventListener("touchmove", onTouchMove);
 			document.removeEventListener("touchend", finish);
-			document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
+			releaseDragLock?.();
+			releaseDragLock = undefined;
 			activeCleanup = undefined;
 		};
 

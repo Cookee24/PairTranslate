@@ -2,8 +2,10 @@ import {
 	type Accessor,
 	createEffect,
 	createMemo,
+	createSignal,
 	createStore,
 	type Store,
+	untrack,
 } from "solid-js";
 import {
 	convertGenericError,
@@ -92,6 +94,37 @@ type BatchPromptId = {
 		: never;
 }[PromptId];
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+	if (typeof value !== "object" || value === null) return false;
+	const proto = Object.getPrototypeOf(value);
+	return proto === Object.prototype || proto === null;
+};
+
+const arePlainEqual = (a: unknown, b: unknown): boolean => {
+	if (Object.is(a, b)) return true;
+	if (
+		typeof a !== "object" ||
+		a === null ||
+		typeof b !== "object" ||
+		b === null
+	) {
+		return false;
+	}
+	if (Array.isArray(a) || Array.isArray(b)) {
+		if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+			return false;
+		}
+		return a.every((item, index) => arePlainEqual(item, b[index]));
+	}
+	if (!isPlainObject(a) || !isPlainObject(b)) return false;
+	const keysA = Object.keys(a);
+	const keysB = Object.keys(b);
+	if (keysA.length !== keysB.length) return false;
+	return keysA.every(
+		(key) => Object.hasOwn(b, key) && arePlainEqual(a[key], b[key]),
+	);
+};
+
 interface BatchParams {
 	texts: string[];
 	modelId: string | undefined;
@@ -123,15 +156,17 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 
 	const [entries, setEntries] = createStore<BatchTranslationEntry[]>([]);
 
-	const params = createMemo<BatchParams>(() => ({
-		texts: text(),
-		modelId: modelIdFn(),
-		srcLang: srcLangFn() || "auto",
-		dstLang: dstLangFn(),
-		ctx: ctxFn(),
-	}));
+	const params = createMemo<BatchParams>(
+		() => ({
+			texts: text(),
+			modelId: modelIdFn(),
+			srcLang: srcLangFn() || "auto",
+			dstLang: dstLangFn(),
+			ctx: ctxFn(),
+		}),
+		{ equals: arePlainEqual },
+	);
 
-	let currentParams: BatchParams | undefined;
 	let generation = 0;
 	const activeControllers = new Set<AbortController>();
 
@@ -274,7 +309,6 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 	};
 
 	createEffect(params, (p) => {
-		currentParams = p;
 		runBatch(p, false);
 		return () => {
 			++generation;
@@ -284,8 +318,8 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 	});
 
 	const retry = (index?: number) => {
-		const p = currentParams;
-		if (!p || p.texts.length === 0) return;
+		const p = untrack(params);
+		if (p.texts.length === 0) return;
 
 		if (index === undefined) {
 			runBatch(p, true);
@@ -376,25 +410,18 @@ export function createTranslation<T>(
 		len: 0,
 	});
 
-	const params = createMemo<SingleParams>(() => ({
-		text: text(),
-		modelId: modelIdFn(),
-		srcLang: srcLangFn() || "auto",
-		dstLang: dstLangFn(),
-		ctx: ctxFn(),
-	}));
+	const params = createMemo<SingleParams>(
+		() => ({
+			text: text(),
+			modelId: modelIdFn(),
+			srcLang: srcLangFn() || "auto",
+			dstLang: dstLangFn(),
+			ctx: ctxFn(),
+		}),
+		{ equals: arePlainEqual },
+	);
 
-	let currentParams: SingleParams | undefined;
-	let requestSeq = 0;
-	let activeController: AbortController | null = null;
-	let activeIterator: AsyncGenerator<unknown, void, unknown> | null = null;
-
-	const cancelActive = () => {
-		activeController?.abort();
-		activeController = null;
-		void activeIterator?.return?.();
-		activeIterator = null;
-	};
+	const [retryToken, setRetryToken] = createSignal(0);
 
 	const resetToIdle = () => {
 		setState((draft) => {
@@ -410,8 +437,8 @@ export function createTranslation<T>(
 	const runStream = async (
 		p: SingleParams,
 		cleanCache: boolean,
-		token: number,
 		controller: AbortController,
+		onIterator: (iter: AsyncGenerator<unknown, void, unknown> | null) => void,
 	) => {
 		const modelId = p.modelId;
 		if (modelId === undefined) return;
@@ -429,11 +456,11 @@ export function createTranslation<T>(
 			p.text,
 			controller.signal,
 		);
-		activeIterator = listener;
+		onIterator(listener);
 
 		try {
 			for await (const chunk of listener as AsyncGenerator<TranslationStreamChunk>) {
-				if (controller.signal.aborted || token !== requestSeq) break;
+				if (controller.signal.aborted) break;
 				setState((draft) => {
 					draft.status = "streaming";
 					draft.error = undefined;
@@ -452,14 +479,14 @@ export function createTranslation<T>(
 					}
 				});
 			}
-			if (!controller.signal.aborted && token === requestSeq) {
+			if (!controller.signal.aborted) {
 				setState((draft) => {
 					draft.status = "done";
 					draft.reasoningStreaming = false;
 				});
 			}
 		} catch (e) {
-			if (controller.signal.aborted || token !== requestSeq) return;
+			if (controller.signal.aborted) return;
 			const err = convertGenericError(e);
 			setState((draft) => {
 				draft.status = "error";
@@ -469,9 +496,7 @@ export function createTranslation<T>(
 				draft.reasoningStreaming = false;
 			});
 		} finally {
-			if (activeIterator === listener) {
-				activeIterator = null;
-			}
+			onIterator(null);
 			endTracking?.();
 		}
 	};
@@ -479,7 +504,6 @@ export function createTranslation<T>(
 	const runUnary = (
 		p: SingleParams,
 		cleanCache: boolean,
-		token: number,
 		controller: AbortController,
 	) => {
 		const modelId = p.modelId;
@@ -500,7 +524,7 @@ export function createTranslation<T>(
 				controller.signal,
 			)
 			.then((resp) => {
-				if (controller.signal.aborted || token !== requestSeq) return;
+				if (controller.signal.aborted) return;
 				const normalized = normalizeUnaryResponse<T>(resp);
 				setState((draft) => {
 					draft.status = "done";
@@ -511,7 +535,7 @@ export function createTranslation<T>(
 				});
 			})
 			.catch((e) => {
-				if (controller.signal.aborted || token !== requestSeq) return;
+				if (controller.signal.aborted) return;
 				const err = convertGenericError(e);
 				setState((draft) => {
 					draft.status = "error";
@@ -526,65 +550,62 @@ export function createTranslation<T>(
 			});
 	};
 
-	const execute = (p: SingleParams, cleanCache: boolean) => {
-		const token = ++requestSeq;
-		cancelActive();
+	createEffect(
+		() => [params(), retryToken()] as const,
+		([p, retries], prev) => {
+			if (!p.text) {
+				resetToIdle();
+				return;
+			}
 
-		if (!p.text) {
-			resetToIdle();
-			return;
-		}
+			if (p.modelId === undefined) {
+				const err = noModelError();
+				setState((draft) => {
+					draft.status = "error";
+					draft.error = err;
+					draft.data = undefined;
+					draft.reasoning = undefined;
+					draft.reasoningStreaming = false;
+					draft.len = 0;
+				});
+				return;
+			}
 
-		if (p.modelId === undefined) {
-			const err = noModelError();
+			const cleanCache =
+				prev !== undefined && p === prev[0] && retries !== prev[1];
+
 			setState((draft) => {
-				draft.status = "error";
-				draft.error = err;
+				draft.status = "pending";
 				draft.data = undefined;
 				draft.reasoning = undefined;
 				draft.reasoningStreaming = false;
+				draft.error = undefined;
 				draft.len = 0;
 			});
-			return;
-		}
 
-		setState((draft) => {
-			draft.status = "pending";
-			draft.data = undefined;
-			draft.reasoning = undefined;
-			draft.reasoningStreaming = false;
-			draft.error = undefined;
-			draft.len = 0;
-		});
+			const controller = new AbortController();
+			let activeIterator: AsyncGenerator<unknown, void, unknown> | null = null;
 
-		const controller = new AbortController();
-		activeController = controller;
+			if (isStream) {
+				void runStream(p, cleanCache, controller, (iter) => {
+					activeIterator = iter;
+				});
+			} else {
+				runUnary(p, cleanCache, controller);
+			}
 
-		if (isStream) {
-			void runStream(p, cleanCache, token, controller);
-		} else {
-			runUnary(p, cleanCache, token, controller);
-		}
-	};
-
-	createEffect(params, (p) => {
-		currentParams = p;
-		if (!p.text) {
-			resetToIdle();
-			return;
-		}
-		execute(p, false);
-		return () => {
-			++requestSeq;
-			cancelActive();
-			resetToIdle();
-		};
-	});
+			return () => {
+				controller.abort();
+				void activeIterator?.return?.();
+				activeIterator = null;
+				resetToIdle();
+			};
+		},
+	);
 
 	const retry = () => {
-		const p = currentParams;
-		if (!p?.text) return;
-		execute(p, true);
+		if (!untrack(params).text) return;
+		setRetryToken((n) => n + 1);
 	};
 
 	return {

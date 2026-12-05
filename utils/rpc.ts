@@ -29,10 +29,6 @@ export interface TranslateOptions {
 	dstLang: string;
 }
 
-export interface StyleService extends RpcService {
-	getShadowCss(): Promise<string>;
-}
-
 export interface MatchService extends RpcService {
 	matchParser(domain: string): Promise<number | null>;
 	matchWebsiteRule(domain: string): Promise<number | null>;
@@ -44,7 +40,6 @@ export interface DictionaryService extends RpcService {
 
 export interface AllServices
 	extends TranslateService,
-		StyleService,
 		MatchService,
 		DictionaryService {}
 

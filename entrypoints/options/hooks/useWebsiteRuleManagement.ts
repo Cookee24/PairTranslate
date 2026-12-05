@@ -1,10 +1,4 @@
-import {
-	type Accessor,
-	createMemo,
-	createSignal,
-	deep,
-	snapshot,
-} from "solid-js";
+import { type Accessor, createMemo, createSignal, snapshot } from "solid-js";
 import type { WebsiteRuleSettings } from "~/utils/settings/def";
 
 export interface UseWebsiteRuleManagementReturn {
@@ -28,7 +22,7 @@ export function useWebsiteRuleManagement(
 	>();
 
 	const rules = createMemo(() =>
-		deep(getRules()).map(
+		getRules().map(
 			(rule, index) => [index, rule] as [number, WebsiteRuleSettings],
 		),
 	);

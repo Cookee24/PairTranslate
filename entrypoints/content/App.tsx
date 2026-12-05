@@ -1,5 +1,5 @@
 import { browser } from "#imports";
-import { ContentStyle, KatexStyle, TranslationStyle } from "~/components/Style";
+import { PageStyleProvider } from "~/components/Style";
 import { ProgressIndicatorProvider } from "~/hooks/progress-indicator";
 import { SettingsProvider } from "~/hooks/settings";
 import { createTheme } from "~/hooks/theme";
@@ -18,17 +18,16 @@ const OverlayShell = () => {
 				rel="stylesheet"
 				href={browser.runtime.getURL("/katex/katex.min.css")}
 			/>
-			<ContentStyle />
-			<KatexStyle />
-			<TranslationStyle />
-			<ProgressIndicatorProvider>
-				<PopupProvider>
-					<TranslatorHost />
-					<TipRenderer />
-					<PopupRenderer />
-					<ProgressIndicator />
-				</PopupProvider>
-			</ProgressIndicatorProvider>
+			<PageStyleProvider>
+				<ProgressIndicatorProvider>
+					<PopupProvider>
+						<TranslatorHost />
+						<TipRenderer />
+						<PopupRenderer />
+						<ProgressIndicator />
+					</PopupProvider>
+				</ProgressIndicatorProvider>
+			</PageStyleProvider>
 		</div>
 	);
 };

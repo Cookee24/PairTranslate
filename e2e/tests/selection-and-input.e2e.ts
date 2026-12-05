@@ -12,6 +12,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		const page = await context.newPage();
 		await page.goto(`${mockServer.url}/pages/selection.html`);
 		await waitForContentReady(page);
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(0);
 
 		const targetWord = page.locator("#target-word");
 		const box = await targetWord.boundingBox();
@@ -73,6 +74,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		const page = await context.newPage();
 		await page.goto(`${mockServer.url}/pages/selection.html`);
 		await waitForContentReady(page);
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(0);
 
 		const targetWord = page.locator("#target-word");
 		const box = await targetWord.boundingBox();
@@ -138,6 +140,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		const page = await context.newPage();
 		await page.goto(`${mockServer.url}/pages/selection.html`);
 		await waitForContentReady(page);
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(0);
 
 		const box1 = await page.locator("#sel-p1").boundingBox();
 		const box2 = await page.locator("#sel-p2").boundingBox();
@@ -157,6 +160,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		await expect(
 			page.locator("#sel-p1 [data-pt-translation-text]"),
 		).toBeVisible();
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(3);
 		await expect(
 			page.locator("#sel-p2 [data-pt-translation-text]"),
 		).toBeVisible();
@@ -179,6 +183,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		const page = await context.newPage();
 		await page.goto(`${mockServer.url}/pages/selection.html`);
 		await waitForContentReady(page);
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(0);
 
 		const box1 = await page.locator("#sel-p1").boundingBox();
 		const box3 = await page.locator("#sel-p3").boundingBox();
@@ -197,6 +202,7 @@ test.describe("Selection popup, Explain mode, modifier selection, and input tran
 		await expect(
 			page.locator("#sel-p1 [data-pt-translation-text]"),
 		).toBeVisible();
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(3);
 		await expect(
 			page.locator("#sel-p2 [data-pt-translation-text]"),
 		).toHaveCount(0);

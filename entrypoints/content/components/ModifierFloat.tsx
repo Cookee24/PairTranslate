@@ -5,10 +5,11 @@ import {
 	onCleanup,
 	Show,
 } from "solid-js";
+import { acquireDragLock } from "~/hooks/interactions";
 import { createModifierKey } from "~/hooks/keyboard-shortcut";
 import { useMousePosition } from "~/hooks/mouse";
 import { useSettings } from "~/hooks/settings";
-import { DATA_CONTAINER, DATA_PREVENT_SCROLL } from "~/utils/constants";
+import { DATA_CONTAINER } from "~/utils/constants";
 import { isInput } from "~/utils/is-input";
 import { getBaseModifierKey, isTripleModifierKey } from "~/utils/modifier";
 import type { DOMSection } from "~/utils/parser/types";
@@ -221,7 +222,7 @@ export default (props: ModifierFloatProps) => {
 
 			const startX = e.clientX;
 			const startY = e.clientY;
-			document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
+			const releaseDragLock = acquireDragLock({ preventScroll: true });
 			setDragBox({ x: startX, y: startY, width: 0, height: 0 });
 
 			const onMouseMove = (ev: MouseEvent) => {
@@ -235,7 +236,7 @@ export default (props: ModifierFloatProps) => {
 			const cleanup = () => {
 				document.removeEventListener("mousemove", onMouseMove);
 				document.removeEventListener("mouseup", onMouseUp, true);
-				document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
+				releaseDragLock();
 				setDragBox(null);
 				activeDragCleanup = undefined;
 			};

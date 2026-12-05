@@ -1,13 +1,15 @@
+import "~/styles/shadow.css";
 import { defineContentScript } from "#imports";
+import { untilAlive } from "~/utils/alive";
 import { waitRpc } from "~/utils/rpc/wxt-def";
 import { listenEnabled } from "~/utils/settings/helper";
 import App from "./App";
 import "~/utils/rpc/wxt-def";
-import { untilAlive } from "~/utils/alive";
 import { mountOverlay } from "./overlay";
 
 export default defineContentScript({
 	matches: ["<all_urls>"],
+	cssInjectionMode: "ui",
 	main: () =>
 		untilAlive().then(() =>
 			requestIdleCallback(

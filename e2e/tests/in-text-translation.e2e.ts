@@ -16,11 +16,14 @@ test.describe("In-text page translation", () => {
 		await page.goto(`${mockServer.url}/pages/article.html`);
 		await waitForContentReady(page);
 
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(0);
+
 		const ball = floatingBallButton(page);
 		await expect(ball).toBeVisible();
 		await ball.click();
 
 		await expect(translationTexts(page)).toHaveCount(3);
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(3);
 		await expect(
 			page.locator("#title [data-pt-translation-text]"),
 		).toContainText("[MS:");
@@ -47,6 +50,7 @@ test.describe("In-text page translation", () => {
 		// Clicking floating ball again clears translations
 		await ball.click();
 		await expect(translationTexts(page)).toHaveCount(0);
+		await expect(page.locator("head [data-pt-style]")).toHaveCount(0);
 	});
 
 	test("keyboard shortcut Alt+T toggles replace mode and restores original text", async ({

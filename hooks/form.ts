@@ -6,7 +6,10 @@ export function useForm<
 >(schema: z.ZodType<T>, initialData: () => T, onSave: (data: T) => void) {
 	const [formData, setFormData] = createSignal<T>(initialData);
 	const [validationErrors, setValidationErrors] =
-		createSignal<z.ZodError | null>(null);
+		createSignal<z.ZodError | null>(() => {
+			initialData();
+			return null;
+		});
 
 	const handleSave = () => {
 		const result = schema.safeParse(formData());

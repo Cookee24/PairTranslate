@@ -176,4 +176,50 @@ describe("hooks/translation", () => {
 
 		dispose();
 	});
+
+	test("does not re-fetch when params recompute with structurally equal values", async () => {
+		let callCount = 0;
+		const rpc = {
+			unary: async () => {
+				callCount++;
+				return "OK";
+			},
+			async *stream() {},
+		};
+
+		let setTick!: (n: number) => void;
+		let state!: ReturnType<typeof createTranslation<"translate">>;
+
+		const dispose = createRoot((d) => {
+			const [tickCount, _setTick] = createSignal(0);
+			setTick = _setTick;
+			state = createTranslation(() => "hello", {
+				stream: false,
+				promptId: "translate",
+				modelId: () => "m1",
+				srcLang: () => "en",
+				dstLang: () => "zh-CN",
+				ctx: () => {
+					tickCount();
+					return { page: { domain: "example.com", title: "Title" } };
+				},
+				rpc,
+			});
+			return d;
+		});
+
+		flush();
+		await tick(10);
+		flush();
+		expect(callCount).toBe(1);
+		expect(state.data()).toBe("OK");
+
+		setTick(1);
+		flush();
+		await tick(10);
+		flush();
+		expect(callCount).toBe(1);
+
+		dispose();
+	});
 });

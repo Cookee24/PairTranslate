@@ -37,8 +37,8 @@ export function createDomainEnabledTimer(
 	};
 
 	createEffect(domainKey, (key) => {
+		setRemaining(undefined);
 		if (!key) {
-			setRemaining(undefined);
 			return;
 		}
 

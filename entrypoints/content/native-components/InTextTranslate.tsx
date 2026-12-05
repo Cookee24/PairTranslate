@@ -11,6 +11,7 @@ import {
 } from "solid-js";
 import { Md } from "~/components/MD/Md";
 import { TranslateNodePortal } from "~/components/MPortal";
+import { usePageStyles } from "~/components/Style";
 import { onElementEvent } from "~/hooks/interactions";
 import { useSettings } from "~/hooks/settings";
 import { createIdleDebounce } from "~/hooks/throttle";
@@ -230,6 +231,7 @@ const TranslatedItem = (props: {
 								ref={[onTextEnter, onTextLeave, ...onTextTap]}
 								{...{ [DATA_TRANSLATION_TEXT]: "" }}
 							>
+								{(doneEntry().text?.length || 0) > 8 && <br />}
 								<Md text={doneEntry().text ?? ""} />
 							</span>
 							<button
@@ -343,6 +345,7 @@ export interface BatchInTextTranslationProps {
 export const BatchInTextTranslation = (props: BatchInTextTranslationProps) => {
 	const { settings } = useSettings();
 	const websiteRule = useWebsiteRule();
+	usePageStyles(() => props.sections.length > 0);
 
 	const modelId = createMemo(
 		() =>

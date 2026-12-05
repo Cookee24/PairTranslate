@@ -33,6 +33,11 @@ export default defineConfig({
 			},
 		],
 	},
+	hooks: {
+		"prepare:publicPaths": (_wxt, paths) => {
+			paths.push("content-scripts/content.css");
+		},
+	},
 	vite: (configEnv) => ({
 		plugins: [
 			solid(),

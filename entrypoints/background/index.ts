@@ -7,7 +7,6 @@ import { initializeSettings } from "~/utils/settings/init";
 import { openTranslatorPopup } from "~/utils/translator-window";
 import { createDictionaryService } from "./services/dictionary";
 import { createMatchService } from "./services/match";
-import { createStyleService } from "./services/style";
 import { createTranslateService } from "./services/translate";
 
 export default defineBackground(() => {
@@ -22,7 +21,6 @@ export default defineBackground(() => {
 		await initializeSettings();
 
 		const translateService = await createTranslateService();
-		const styleService = createStyleService();
 		const matchService = createMatchService();
 		const dictionaryService = createDictionaryService();
 
@@ -31,8 +29,6 @@ export default defineBackground(() => {
 			stream: translateService.stream,
 			clearCache: translateService.clearCache,
 			queueStatus: translateService.queueStatus,
-
-			getShadowCss: styleService.getShadowCss,
 
 			matchParser: matchService.matchParser,
 			matchWebsiteRule: matchService.matchWebsiteRule,

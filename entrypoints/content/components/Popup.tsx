@@ -11,11 +11,11 @@ import {
 	useContext,
 } from "solid-js";
 import { Button } from "~/components/Button";
-import { clickOutside, onElementEvent } from "~/hooks/interactions";
 import {
-	DATA_GRABBING_CONTAINER,
-	DATA_PREVENT_SCROLL,
-} from "~/utils/constants";
+	acquireDragLock,
+	clickOutside,
+	onElementEvent,
+} from "~/hooks/interactions";
 import { t } from "~/utils/i18n";
 import type { PopupInstance } from "../types";
 
@@ -184,12 +184,7 @@ const PopupCard = (props: {
 		() => dragging() || resizing(),
 		(active) => {
 			if (!active) return;
-			document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
-			document.documentElement.setAttribute(DATA_GRABBING_CONTAINER, "");
-			return () => {
-				document.documentElement.removeAttribute(DATA_PREVENT_SCROLL);
-				document.documentElement.removeAttribute(DATA_GRABBING_CONTAINER);
-			};
+			return acquireDragLock({ preventScroll: true, grabbing: true });
 		},
 	);
 

@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
+import { usePageStyles } from "~/components/Style";
 import { createNodeObserver } from "~/hooks/observer";
 import { useSettings } from "~/hooks/settings";
 import { useWebsiteRule } from "~/hooks/website-rule";
@@ -16,6 +17,7 @@ export default (props: InTextTranslatorProps) => {
 	const [sections, setSections] = createSignal<DOMSection[]>([]);
 
 	const isEnabled = createMemo(() => props.enabled ?? true);
+	usePageStyles(isEnabled);
 	const filterInteractive = createMemo(
 		() => websiteRule.filterInteractive ?? settings.translate.filterInteractive,
 	);

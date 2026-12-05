@@ -27,7 +27,7 @@ export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 		[key: symbol, modelId: string][]
 	>([]);
 	const [status, setStatus] = createSignal<TranslateQueueStatus>();
-	const enabled = createMemo(() => settings.general.progressIndicationEnabled);
+	const enabled = () => settings.general.progressIndicationEnabled;
 
 	const beginRequest = (id: string) => {
 		const key = Symbol();
