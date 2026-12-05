@@ -78,8 +78,8 @@
 		font-size: var(--pt-text-xs);
 		color: var(--pt-ink-secondary);
 		transition:
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			color var(--pt-duration-fast) var(--pt-ease-out);
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			color var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-dict__source-link:hover {

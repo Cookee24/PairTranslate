@@ -69,7 +69,7 @@
 		height: 100%;
 		border-radius: inherit;
 		background-color: var(--pt-accent);
-		transition: width var(--pt-duration-base) var(--pt-ease-out);
+		transition: width var(--pt-duration-base) var(--pt-ease-spring);
 	}
 
 	.pt-progress__fill--success {

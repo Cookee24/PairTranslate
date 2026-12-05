@@ -23,7 +23,7 @@
 		background-color: var(--pt-bg-surface);
 		border-right: 1px solid var(--pt-border);
 		transform: translateX(-100%);
-		transition: transform var(--pt-duration-base) var(--pt-ease-out);
+		transition: transform var(--pt-duration-base) var(--pt-ease-spring);
 	}
 
 	.pt-sidebar--open {
@@ -193,8 +193,8 @@
 		color: var(--pt-ink-secondary);
 		text-align: left;
 		transition:
-			background-color var(--pt-duration-fast) var(--pt-ease-out),
-			color var(--pt-duration-fast) var(--pt-ease-out);
+			background-color var(--pt-duration-fast) var(--pt-ease-spring),
+			color var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-sidebar__link:hover {
@@ -616,8 +616,8 @@
 		font-weight: 500;
 		color: var(--pt-accent);
 		transition:
-			background-color var(--pt-duration-fast) var(--pt-ease-out),
-			border-color var(--pt-duration-fast) var(--pt-ease-out);
+			background-color var(--pt-duration-fast) var(--pt-ease-spring),
+			border-color var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-about-link:hover {

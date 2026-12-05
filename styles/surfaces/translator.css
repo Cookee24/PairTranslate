@@ -332,8 +332,8 @@
 		background-color: var(--pt-bg-surface);
 		text-align: left;
 		transition:
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-history-card:hover {

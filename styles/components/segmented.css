@@ -28,9 +28,9 @@
 		color: var(--pt-ink-secondary);
 		white-space: nowrap;
 		transition:
-			background-color var(--pt-duration-fast) var(--pt-ease-out),
-			color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+			background-color var(--pt-duration-fast) var(--pt-ease-spring),
+			color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-segmented__item:where(

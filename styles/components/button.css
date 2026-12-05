@@ -14,11 +14,11 @@
 		white-space: nowrap;
 		user-select: none;
 		transition:
-			background-color var(--pt-duration-fast) var(--pt-ease-out),
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out),
-			transform var(--pt-duration-fast) var(--pt-ease-out);
+			background-color var(--pt-duration-fast) var(--pt-ease-spring),
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring),
+			transform var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-btn:where(:hover:not(:disabled)) {

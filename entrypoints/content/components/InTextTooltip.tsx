@@ -22,14 +22,17 @@ export default (props: InTextTooltipProps) => {
 	let menuEl: HTMLDivElement | undefined;
 	const [copied, setCopied] = createSignal(false);
 	const [clampedPos, setClampedPos] = createSignal<Position>({ x: 0, y: 0 });
+	const isOpen = () => Boolean(props.show && props.pos);
 
 	createEffect(
 		() => [props.show, props.pos] as const,
 		([visible, rawPos]) => {
-			if (!visible || !rawPos) return;
-			const rect = menuEl?.getBoundingClientRect();
-			const width = rect?.width ?? 108;
-			const height = rect?.height ?? 36;
+			if (!visible || !rawPos) {
+				setCopied(false);
+				return;
+			}
+			const width = menuEl?.offsetWidth || 108;
+			const height = menuEl?.offsetHeight || 36;
 			const x = Math.max(
 				8,
 				Math.min(rawPos.x - width / 2, window.innerWidth - width - 8),
@@ -52,67 +55,66 @@ export default (props: InTextTooltipProps) => {
 	const onLeave = onElementEvent("mouseleave", () => props.onMouseLeave?.());
 
 	return (
-		<Show when={props.show && props.pos}>
-			<div
-				ref={[
-					(el) => {
-						menuEl = el;
-						props.ref?.(el);
-					},
-					onEnter,
-					onLeave,
-				]}
-				class="pt-intext-tooltip"
-				style={{
-					left: `${clampedPos().x}px`,
-					top: `${clampedPos().y}px`,
-				}}
-			>
-				<div class="pt-menu pt-menu--horizontal pt-menu--sm">
-					<Tooltip tip={t("actions.copyAsMarkdown")} position="top">
-						<Button
-							size="xs"
-							variant="ghost"
-							iconOnly
-							aria-label={t("actions.copyAsMarkdown")}
-							onClick={handleCopy}
+		<div
+			ref={[
+				(el) => {
+					menuEl = el;
+					props.ref?.(el);
+				},
+				onEnter,
+				onLeave,
+			]}
+			class="pt-intext-tooltip"
+			data-open={isOpen() ? "" : undefined}
+			style={{
+				left: `${clampedPos().x}px`,
+				top: `${clampedPos().y}px`,
+			}}
+		>
+			<div class="pt-menu pt-menu--horizontal pt-menu--sm">
+				<Tooltip tip={t("actions.copyAsMarkdown")} position="top">
+					<Button
+						size="xs"
+						variant="ghost"
+						iconOnly
+						aria-label={t("actions.copyAsMarkdown")}
+						onClick={handleCopy}
+					>
+						<Show
+							when={copied()}
+							fallback={
+								<Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+							}
 						>
-							<Show
-								when={copied()}
-								fallback={
-									<Copy size={13} strokeWidth={1.75} aria-hidden="true" />
-								}
-							>
-								<Check size={13} strokeWidth={1.75} aria-hidden="true" />
-							</Show>
-						</Button>
-					</Tooltip>
+							<Check size={13} strokeWidth={1.75} aria-hidden="true" />
+						</Show>
+					</Button>
+				</Tooltip>
 
-					<Tooltip tip={props.error ?? t("common.retry")} position="top">
-						<Button
-							size="xs"
-							variant={props.error ? "danger" : "ghost"}
-							iconOnly
-							aria-label={t("common.retry")}
-							onClick={() => props.onRetry?.()}
-						>
-							<RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
-						</Button>
-					</Tooltip>
+				<Tooltip tip={props.error ?? t("common.retry")} position="top">
+					<Button
+						size="xs"
+						variant={props.error ? "danger" : "ghost"}
+						iconOnly
+						aria-label={t("common.retry")}
+						onClick={() => props.onRetry?.()}
+					>
+						<RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
+					</Button>
+				</Tooltip>
 
-					<Tooltip tip={t("common.delete")} position="top">
-						<Button
-							size="xs"
-							variant="ghost"
-							iconOnly
-							aria-label={t("common.delete")}
-							onClick={() => props.onDelete?.()}
-						>
-							<Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
-						</Button>
-					</Tooltip>
-				</div>
+				<Tooltip tip={t("common.delete")} position="top">
+					<Button
+						size="xs"
+						variant="ghost"
+						iconOnly
+						aria-label={t("common.delete")}
+						onClick={() => props.onDelete?.()}
+					>
+						<Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+					</Button>
+				</Tooltip>
 			</div>
-		</Show>
+		</div>
 	);
 };

@@ -20,11 +20,31 @@ describe("scripts/css-spring", () => {
 		expect(evaluateSpring(2, params)).toBeCloseTo(1, 3);
 	});
 
+	test("default spring settles without overshoot", () => {
+		const params = parseSpringArgs("");
+		expect(params).toEqual({
+			mass: 1,
+			stiffness: 300,
+			damping: 35,
+			velocity: 0,
+		});
+		if (!params) return;
+
+		let prev = 0;
+		for (let t = 0; t <= 2; t += 0.01) {
+			const val = evaluateSpring(t, params);
+			expect(val).toBeGreaterThanOrEqual(prev - 1e-9);
+			expect(val).toBeLessThanOrEqual(1);
+			prev = val;
+		}
+		expect(evaluateSpring(2, params)).toBeCloseTo(1, 3);
+	});
+
 	test("parses spring arguments cleanly", () => {
 		expect(parseSpringArgs("")).toEqual({
 			mass: 1,
 			stiffness: 300,
-			damping: 20,
+			damping: 35,
 			velocity: 0,
 		});
 		expect(parseSpringArgs("260, 18")).toEqual({

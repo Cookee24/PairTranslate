@@ -86,8 +86,8 @@
 		background-color: var(--pt-bg-surface);
 		color: var(--pt-ink);
 		transition:
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-input-wrap:focus-within {
@@ -169,8 +169,8 @@
 		border: 1px solid var(--pt-border);
 		background-color: var(--pt-bg-surface);
 		transition:
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-input--standalone:focus {
@@ -211,8 +211,8 @@
 		line-height: var(--pt-leading-normal);
 		resize: vertical;
 		transition:
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-textarea:focus {
@@ -238,8 +238,8 @@
 		background-position: right 10px center;
 		background-size: 14px;
 		transition:
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-select:focus {
@@ -334,8 +334,8 @@
 		place-content: center;
 		cursor: pointer;
 		transition:
-			background-color var(--pt-duration-fast) var(--pt-ease-out),
-			border-color var(--pt-duration-fast) var(--pt-ease-out);
+			background-color var(--pt-duration-fast) var(--pt-ease-spring),
+			border-color var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-checkbox::before {
@@ -378,8 +378,8 @@
 		background-color: var(--pt-bg-muted);
 		cursor: pointer;
 		transition:
-			background-color var(--pt-duration-base) var(--pt-ease-out),
-			border-color var(--pt-duration-base) var(--pt-ease-out);
+			background-color var(--pt-duration-base) var(--pt-ease-spring),
+			border-color var(--pt-duration-base) var(--pt-ease-spring);
 	}
 
 	.pt-toggle::after {

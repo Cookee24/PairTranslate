@@ -74,9 +74,9 @@
 		color: var(--pt-ink-secondary);
 		cursor: pointer;
 		transition:
-			background-color var(--pt-duration-fast) var(--pt-ease-out),
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			color var(--pt-duration-fast) var(--pt-ease-out);
+			background-color var(--pt-duration-fast) var(--pt-ease-spring),
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			color var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-popup-power--on {

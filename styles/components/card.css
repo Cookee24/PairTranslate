@@ -8,8 +8,8 @@
 		border-radius: var(--pt-radius-md);
 		box-shadow: var(--pt-shadow-xs);
 		transition:
-			border-color var(--pt-duration-fast) var(--pt-ease-out),
-			box-shadow var(--pt-duration-fast) var(--pt-ease-out);
+			border-color var(--pt-duration-fast) var(--pt-ease-spring),
+			box-shadow var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-card--interactive:hover {
@@ -126,7 +126,7 @@
 		color: var(--pt-ink);
 		text-align: left;
 		cursor: pointer;
-		transition: background-color var(--pt-duration-fast) var(--pt-ease-out);
+		transition: background-color var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 
 	.pt-disclosure__trigger:hover {
@@ -135,7 +135,7 @@
 
 	.pt-disclosure__chevron {
 		color: var(--pt-ink-muted);
-		transition: transform var(--pt-duration-fast) var(--pt-ease-out);
+		transition: transform var(--pt-duration-fast) var(--pt-ease-spring);
 		flex-shrink: 0;
 	}
 
@@ -180,6 +180,6 @@
 	.pt-style-preview__translated {
 		padding: 1px 4px;
 		border-radius: 4px;
-		transition: all var(--pt-duration-fast) var(--pt-ease-out);
+		transition: all var(--pt-duration-fast) var(--pt-ease-spring);
 	}
 }

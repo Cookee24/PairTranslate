@@ -15,7 +15,7 @@ interface Point {
 const DEFAULT_SPRING: SpringParams = {
 	mass: 1,
 	stiffness: 300,
-	damping: 20,
+	damping: 35,
 	velocity: 0,
 };
 

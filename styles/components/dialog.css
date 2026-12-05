@@ -14,7 +14,7 @@
 		opacity: 0;
 		transform: translateY(6px) scale(0.985);
 		transition:
-			opacity var(--pt-duration-base) var(--pt-ease-out),
+			opacity var(--pt-duration-base) var(--pt-ease-spring),
 			transform var(--pt-duration-spring) var(--pt-ease-spring),
 			display var(--pt-duration-base) allow-discrete,
 			overlay var(--pt-duration-base) allow-discrete;
