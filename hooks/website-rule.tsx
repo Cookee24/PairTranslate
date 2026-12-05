@@ -35,7 +35,11 @@ export function WebsiteRuleProvider(props: { children: JSX.Element }) {
 					on(
 						[
 							() => settings.websiteRules.length,
-							() => idx_ !== null && trackDeep(settings.websiteRules[idx_]),
+							() => {
+								if (idx_ === null) return false;
+								const rule = settings.websiteRules[idx_];
+								return rule ? trackDeep(rule) : false;
+							},
 						],
 						async () => {
 							// Hacky way to ensure background has updated its cache
@@ -45,9 +49,11 @@ export function WebsiteRuleProvider(props: { children: JSX.Element }) {
 						{ defer: true },
 					),
 				);
-				idx_ === null
-					? setWebsiteRule(reconcile({ urlPatterns: [] }))
-					: setWebsiteRule(reconcile(settings.websiteRules[idx_]));
+				const matchedRule =
+					idx_ === null ? undefined : settings.websiteRules[idx_];
+				matchedRule
+					? setWebsiteRule(reconcile(matchedRule))
+					: setWebsiteRule(reconcile({ urlPatterns: [] }));
 			},
 			{ defer: true },
 		),

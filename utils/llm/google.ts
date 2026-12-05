@@ -22,6 +22,7 @@ export function createGoogleClient(config: ClientConfig): LLMClient {
 
 	const client = new GoogleGenAI({
 		apiKey: config.apiKey,
+		apiVersion: "v1beta",
 		httpOptions: {
 			baseUrl: config.baseUrl,
 		},

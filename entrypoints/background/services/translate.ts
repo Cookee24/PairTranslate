@@ -225,7 +225,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 			const translated: string[] = [];
 			for (const text of texts) {
 				const response = await runOnce([text]);
-				translated.push(response.translatedText[0]);
+				translated.push(response.translatedText[0] ?? "");
 			}
 			result = translated;
 		} else {
@@ -483,7 +483,7 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 
 		const executionPayload =
 			thinCacheState && payloadArray
-				? thinCacheState.missing.map((index) => payloadArray[index])
+				? thinCacheState.missing.map((index) => payloadArray[index] ?? "")
 				: payload;
 		const normalizedPayload =
 			service.type === "llm"
@@ -562,7 +562,9 @@ export const createTranslateService = async (): Promise<TranslateService> => {
 								"Thin cache entry missing expected translation result.",
 							);
 						}
-						await resultCache.set(thinCacheState.keys[index], {
+						const entryKey = thinCacheState.keys[index];
+						if (!entryKey) return;
+						await resultCache.set(entryKey, {
 							output: value,
 						});
 					})(),

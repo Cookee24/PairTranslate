@@ -62,6 +62,10 @@ const listener = (callback: (data: SelectEvent) => void) => {
 					y = pointerData.clientY;
 				} else {
 					const touch = pointerData.changedTouches[0];
+					if (!touch) {
+						if (!canceled) id = setTimeout(work, 0);
+						return;
+					}
 					x = touch.clientX;
 					y = touch.clientY;
 				}

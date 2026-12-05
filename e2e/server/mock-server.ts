@@ -202,12 +202,14 @@ const splitBatchInputSections = (
 	const delimiter = /^==== (\d+)/gm;
 	const entries: Array<{ index: number; from: number; end?: number }> = [];
 	for (const match of userText.matchAll(delimiter)) {
+		const rawIndex = match[1];
+		if (!rawIndex) continue;
 		const prev = entries.at(-1);
 		if (prev) {
 			prev.end = match.index;
 		}
 		entries.push({
-			index: Number.parseInt(match[1], 10),
+			index: Number.parseInt(rawIndex, 10),
 			from: match.index + match[0].length,
 		});
 	}

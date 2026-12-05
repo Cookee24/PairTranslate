@@ -222,7 +222,7 @@ export function isValidShortcut(shortcut: string): boolean {
 
 	if (!hasModifier) return false;
 
-	const key = parts[parts.length - 1].toLowerCase();
+	const key = parts[parts.length - 1]?.toLowerCase() ?? "";
 	return (
 		key.length === 1 ||
 		KEY_ALIAS_MAP[key] !== undefined ||

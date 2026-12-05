@@ -135,6 +135,7 @@ export const Dropdown: Component<DropdownProps> = (props) => {
 				{local.trigger}
 			</button>
 			<ul
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: DaisyUI dropdown uses tabindex for focus-within
 				tabindex="0"
 				class={cn(
 					dropdownContentVariants(),

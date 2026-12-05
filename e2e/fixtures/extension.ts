@@ -69,7 +69,7 @@ const mergeDeep = (
 const loadLocaleMessages = async (uiLang: string): Promise<MessagesMap> => {
 	const localesDir = path.join(EXTENSION_PATH, "_locales");
 	const normalized = uiLang.replaceAll("-", "_");
-	const primary = normalized.split("_")[0];
+	const primary = normalized.split("_")[0] || normalized;
 	const candidates = Array.from(new Set(["en", primary, normalized]));
 
 	const merged: MessagesMap = {};

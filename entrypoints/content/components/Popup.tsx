@@ -213,6 +213,7 @@ const PopupImpl = (props: ImplProps) => {
 		e.preventDefault();
 
 		const touch = e.touches[0];
+		if (!touch) return;
 		lastTouch = { x: touch.clientX, y: touch.clientY };
 		setDragging(true);
 
@@ -226,6 +227,7 @@ const PopupImpl = (props: ImplProps) => {
 		e.preventDefault();
 
 		const touch = e.touches[0];
+		if (!touch) return;
 		const last = lastTouch;
 		const movementX = touch.clientX - last.x;
 		const movementY = touch.clientY - last.y;
@@ -275,6 +277,7 @@ const PopupImpl = (props: ImplProps) => {
 		e.preventDefault();
 
 		const touch = e.touches[0];
+		if (!touch) return;
 		lastTouch = { x: touch.clientX, y: touch.clientY };
 		setResizing(true);
 
@@ -290,6 +293,7 @@ const PopupImpl = (props: ImplProps) => {
 		e.preventDefault();
 
 		const touch = e.touches[0];
+		if (!touch) return;
 		const last = lastTouch;
 		const movementX = touch.clientX - last.x;
 		const movementY = touch.clientY - last.y;

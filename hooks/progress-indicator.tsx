@@ -36,8 +36,7 @@ export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 
 	const activeModel = createMemo(() => {
 		const reqs = requests();
-		if (reqs.length === 0) return undefined;
-		return reqs[reqs.length - 1][1];
+		return reqs[reqs.length - 1]?.[1];
 	});
 
 	createEffect(() => {

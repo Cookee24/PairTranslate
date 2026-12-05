@@ -34,12 +34,16 @@ export const getContentStyles = async (): Promise<
 	}
 
 	for (let i = pos.length - 1; i >= 0; i--) {
-		const [l, r] = pos[i];
+		const range = pos[i];
+		if (!range) continue;
+		const [l, r] = range;
 		documentCss += shadowCss.slice(l, r);
 	}
 
 	for (let i = pos.length - 1; i >= 0; i--) {
-		const [l, r] = pos[i];
+		const range = pos[i];
+		if (!range) continue;
+		const [l, r] = range;
 		shadowCss = shadowCss.slice(0, l) + shadowCss.slice(r);
 	}
 

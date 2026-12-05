@@ -35,9 +35,11 @@ export const splitBatchOutput = (
 	};
 
 	for (const match of raw.matchAll(BATCH_DELIMITER)) {
+		const rawIndex = match[1];
+		if (!rawIndex) continue;
 		if (pending) write(pending, match.index);
 		pending = {
-			index: Number.parseInt(match[1], 10),
+			index: Number.parseInt(rawIndex, 10),
 			from: match.index + match[0].length,
 		};
 	}

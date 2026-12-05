@@ -6,6 +6,7 @@ import {
 	For,
 	Index,
 	on,
+	Show,
 } from "solid-js";
 import { createIdleDebounce } from "@/hooks/throttle";
 import { Md } from "~/components/MD/Md";
@@ -166,22 +167,26 @@ const BatchRender = (props: BatchRenderProps) => {
 	return (
 		<For each={getter()}>
 			{(item, index) => (
-				<TranslationRender
-					text={item()}
-					loading={item.loading}
-					error={item.error?.message}
-					section={props.sections[index()][0]}
-					hideOriginal={hideOriginal()}
-					showLanguageIcon={showLanguageIcon()}
-					onRetry={() => {
-						if (getter().every((i) => i.error)) {
-							retry();
-						} else {
-							retry(index());
-						}
-					}}
-					onDelete={() => props.onDelete?.(props.sections[index()][0])}
-				/>
+				<Show when={props.sections[index()]}>
+					{(entry) => (
+						<TranslationRender
+							text={item()}
+							loading={item.loading}
+							error={item.error?.message}
+							section={entry()[0]}
+							hideOriginal={hideOriginal()}
+							showLanguageIcon={showLanguageIcon()}
+							onRetry={() => {
+								if (getter().every((i) => i.error)) {
+									retry();
+								} else {
+									retry(index());
+								}
+							}}
+							onDelete={() => props.onDelete?.(entry()[0])}
+						/>
+					)}
+				</Show>
 			)}
 		</For>
 	);
@@ -210,8 +215,10 @@ const TranslationRender = (props: TranslationRenderProps) => {
 			x = e.clientX;
 			y = e.clientY;
 		} else {
-			x = e.changedTouches[0].clientX;
-			y = e.changedTouches[0].clientY;
+			const touch = e.changedTouches[0];
+			if (!touch) return;
+			x = touch.clientX;
+			y = touch.clientY;
 		}
 		setTooltipPos({
 			x,

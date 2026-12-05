@@ -280,9 +280,10 @@ const tagHandlers: Record<string, ElementHandler> = {
 		const table = el as HTMLTableElement;
 
 		const rows = table.rows;
-		if (rows.length === 0) return;
+		const firstRow = rows[0];
+		if (!firstRow) return;
 
-		const headerCells = rows[0].cells;
+		const headerCells = firstRow.cells;
 
 		const safeCell = (cell: Element) =>
 			consumeAndTrim(cell as HTMLElement).replace(/\|/g, "\\|");
@@ -290,7 +291,10 @@ const tagHandlers: Record<string, ElementHandler> = {
 		let headerRow = "| ";
 		let dividerRow = "| ";
 		for (let i = 0; i < headerCells.length; i++) {
-			headerRow += safeCell(headerCells[i]);
+			const cell = headerCells[i];
+			if (cell) {
+				headerRow += safeCell(cell);
+			}
 			dividerRow += "---";
 
 			if (i < headerCells.length - 1) {
@@ -302,10 +306,15 @@ const tagHandlers: Record<string, ElementHandler> = {
 		yield `${headerRow}\n${dividerRow}\n`;
 
 		for (let i = 1; i < rows.length; i++) {
-			const cells = rows[i].cells;
+			const row = rows[i];
+			if (!row) continue;
+			const cells = row.cells;
 			let rowText = "| ";
 			for (let j = 0; j < cells.length; j++) {
-				rowText += safeCell(cells[j]);
+				const cell = cells[j];
+				if (cell) {
+					rowText += safeCell(cell);
+				}
 				if (j < cells.length - 1) {
 					rowText += " | ";
 				}

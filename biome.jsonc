@@ -12,6 +12,11 @@
 			"!assets/*.css" // Tailwind CSS
 		]
 	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
+		}
+	},
 	"overrides": [
 		{
 			"includes": ["**/*.test.ts"],

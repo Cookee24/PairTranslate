@@ -70,25 +70,35 @@ export default (props: Props) => {
 	});
 
 	const handleDragStart = (e: MouseEvent | TouchEvent) => {
+		const isTouch = "touches" in e;
+		const firstTouch = isTouch ? e.touches[0] : undefined;
+		if (isTouch && !firstTouch) return;
+
 		setIsDragging(true);
 		wasDragged = false;
 		e.preventDefault();
 
-		const touch = "touches" in e;
-		startX = touch ? e.touches[0].clientX : e.clientX;
-		startY = touch ? e.touches[0].clientY : e.clientY;
+		startX = firstTouch ? firstTouch.clientX : (e as MouseEvent).clientX;
+		startY = firstTouch ? firstTouch.clientY : (e as MouseEvent).clientY;
 		initialTop = top();
 
-		touch && document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
+		isTouch && document.documentElement.setAttribute(DATA_PREVENT_SCROLL, "");
 		document.body.setAttribute(DATA_GRABBING_CONTAINER, "");
 	};
 
 	const handleDragMove = (e: MouseEvent | TouchEvent) => {
 		if (!isDragging()) return;
 
-		const touch = "touches" in e;
-		const currentX = touch ? e.touches[0].clientX : e.clientX;
-		const currentY = touch ? e.touches[0].clientY : e.clientY;
+		const isTouch = "touches" in e;
+		const firstTouch = isTouch ? e.touches[0] : undefined;
+		if (isTouch && !firstTouch) return;
+
+		const currentX = firstTouch
+			? firstTouch.clientX
+			: (e as MouseEvent).clientX;
+		const currentY = firstTouch
+			? firstTouch.clientY
+			: (e as MouseEvent).clientY;
 
 		if (!wasDragged) {
 			const movedDistance = Math.sqrt(

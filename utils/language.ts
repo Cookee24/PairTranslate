@@ -22,7 +22,7 @@ export function normalizeLanguageCode(language: string): string {
 	const primaryMatch = SUPPORTED_LANGUAGES.find(
 		(lang) => lang.code === primaryLanguage,
 	);
-	if (primaryMatch) return primaryLanguage;
+	if (primaryLanguage && primaryMatch) return primaryLanguage;
 
 	// Fallback to English
 	return "en";

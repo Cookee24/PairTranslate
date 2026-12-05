@@ -95,6 +95,7 @@ export const createModelQueue = (
 		while (pending.length > 0) {
 			if (running >= currentLimits.requestConcurrency) return;
 			const task = pending[0];
+			if (!task) return;
 			if (!bucket.consume(task.estimatedTokens)) {
 				waitForTokens(task.estimatedTokens);
 				return;

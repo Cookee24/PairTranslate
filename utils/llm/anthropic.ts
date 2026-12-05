@@ -97,7 +97,7 @@ export function createAnthropicClient(config: ClientConfig): LLMClient {
 					maxTokens,
 				);
 
-				const response = await client.beta.messages.create(
+				const response = await client.messages.create(
 					{
 						model: request.model,
 						messages,
@@ -107,10 +107,11 @@ export function createAnthropicClient(config: ClientConfig): LLMClient {
 							thinking,
 						}),
 						...(schema && {
-							betas: ["structured-outputs-2025-11-13"],
-							output_format: {
-								type: "json_schema",
-								schema: schema,
+							output_config: {
+								format: {
+									type: "json_schema",
+									schema,
+								},
 							},
 						}),
 					},
@@ -145,7 +146,7 @@ export function createAnthropicClient(config: ClientConfig): LLMClient {
 			}
 		},
 
-		async *chatStream<S>(
+		async *chatStream<S extends JSONSchema>(
 			request: ChatRequest,
 			schema?: S,
 			signal?: AbortSignal,
@@ -158,7 +159,7 @@ export function createAnthropicClient(config: ClientConfig): LLMClient {
 					maxTokens,
 				);
 
-				const responseStream = await client.beta.messages.create(
+				const responseStream = await client.messages.create(
 					{
 						model: request.model,
 						messages,
@@ -169,10 +170,11 @@ export function createAnthropicClient(config: ClientConfig): LLMClient {
 							thinking,
 						}),
 						...(schema && {
-							betas: ["structured-outputs-2025-11-13"],
-							output_format: {
-								type: "json_schema",
-								schema: schema,
+							output_config: {
+								format: {
+									type: "json_schema",
+									schema,
+								},
 							},
 						}),
 					},

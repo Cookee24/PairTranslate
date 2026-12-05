@@ -12,7 +12,8 @@ export const getDomListener = async (
 		return lstParser(options);
 	const idx = await window.rpc.matchParser(domain);
 	const listener =
-		idx === null ? DEFAULT_DOM_LISTENER : PARSER_LIST[idx].domListener;
+		(idx !== null ? PARSER_LIST[idx]?.domListener : undefined) ??
+		DEFAULT_DOM_LISTENER;
 	lstDomain = domain;
 	lstParser = listener;
 	return listener(options);

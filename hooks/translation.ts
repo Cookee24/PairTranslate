@@ -245,8 +245,11 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 
 		if (index === undefined) {
 			translate(text_, true);
-		} else if (index >= 0 && index < text_.length) {
-			translateSingle(index, text_[index]);
+		} else {
+			const target = text_[index];
+			if (target !== undefined) {
+				translateSingle(index, target);
+			}
 		}
 	};
 

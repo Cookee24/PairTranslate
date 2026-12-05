@@ -103,13 +103,13 @@ const Explain = (props: { textContext: TextContext }) => {
 
 	return (
 		<div class="p-2 py-4 space-y-2">
-			<Show when={dict()}>
-				{(data) => (
+			<Show when={dict()?.[0]}>
+				{(entry) => (
 					<ExplainSection
 						title={t("floatingTranslator.sections.dictionary")}
 						icon={<BookOpen size={16} />}
 					>
-						<Dict {...data()[0]} />
+						<Dict {...entry()} />
 					</ExplainSection>
 				)}
 			</Show>
