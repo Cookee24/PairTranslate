@@ -30,7 +30,7 @@ describe("hooks/translation", () => {
 	test("streams chunks and reasoning, resets on input change, and aborts previous stream", async () => {
 		const abortedSignals: AbortSignal[] = [];
 
-		const rpc = {
+		const client = {
 			unary: async () => ({ output: "" }),
 			async *stream(
 				_ctx: unknown,
@@ -58,7 +58,7 @@ describe("hooks/translation", () => {
 				modelId: () => "m1",
 				srcLang: () => "en",
 				dstLang: () => "zh-CN",
-				rpc,
+				client,
 			});
 			return d;
 		});
@@ -100,8 +100,8 @@ describe("hooks/translation", () => {
 		dispose();
 	});
 
-	test("reports missing model error without calling RPC", () => {
-		let rpcCalled = false;
+	test("reports missing model error without calling client", () => {
+		let clientCalled = false;
 		let state!: ReturnType<typeof createTranslation<"translate">>;
 
 		const dispose = createRoot((d) => {
@@ -111,9 +111,9 @@ describe("hooks/translation", () => {
 				modelId: () => undefined,
 				srcLang: () => "auto",
 				dstLang: () => "en",
-				rpc: {
+				client: {
 					unary: async () => {
-						rpcCalled = true;
+						clientCalled = true;
 						return { output: "" };
 					},
 					async *stream() {},
@@ -123,7 +123,7 @@ describe("hooks/translation", () => {
 		});
 
 		flush();
-		expect(rpcCalled).toBe(false);
+		expect(clientCalled).toBe(false);
 		expect(state.status()).toBe("error");
 		expect(state.error()?.message).toBe("errors.translationModelRequired");
 
@@ -132,7 +132,7 @@ describe("hooks/translation", () => {
 
 	test("batch translation handles sparse errors and per-item retry", async () => {
 		let callCount = 0;
-		const rpc = {
+		const client = {
 			unary: async (_ctx: unknown, _opts: unknown, text: unknown) => {
 				callCount++;
 				if (Array.isArray(text) && text.length > 1) {
@@ -150,7 +150,7 @@ describe("hooks/translation", () => {
 				modelId: () => "m1",
 				srcLang: () => "en",
 				dstLang: () => "ja",
-				rpc,
+				client,
 			});
 			return d;
 		});
@@ -180,7 +180,7 @@ describe("hooks/translation", () => {
 
 	test("does not re-fetch when params recompute with structurally equal values", async () => {
 		let callCount = 0;
-		const rpc = {
+		const client = {
 			unary: async () => {
 				callCount++;
 				return { output: "OK" };
@@ -204,7 +204,7 @@ describe("hooks/translation", () => {
 					tickCount();
 					return { page: { domain: "example.com", title: "Title" } };
 				},
-				rpc,
+				client,
 			});
 			return d;
 		});

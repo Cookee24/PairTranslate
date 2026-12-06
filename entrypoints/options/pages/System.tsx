@@ -18,6 +18,7 @@ import { Dialog } from "~/components/Dialog";
 import { SettingsCard } from "~/components/settings/SettingsCard";
 import { useSettings } from "~/hooks/settings";
 import { t } from "~/utils/i18n";
+import { clearTranslateCache } from "~/utils/messaging";
 import { generateDefaultSettings } from "~/utils/settings";
 import { SettingsSchema } from "~/utils/settings/def";
 import { clearSettingsMigrationError } from "~/utils/settings/helper";
@@ -115,7 +116,7 @@ export default (props: { navId: string }) => {
 		setIsClearingCache(true);
 		setFeedback(null);
 		try {
-			await window.rpc.clearCache();
+			await clearTranslateCache();
 			setFeedback({
 				type: "success",
 				message: t("settings.advanced.clearCacheSuccess"),

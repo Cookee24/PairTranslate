@@ -654,12 +654,6 @@ serverError = "Anthropic server error"
 failedToSet = "Failed to set settings"
 streamFailed = "Failed to set stream"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "Transport has been closed"
-streamError = "Error sending stream"
-
 # Language Names
 
 [languages]

@@ -1,8 +1,7 @@
 import { makeDomainMatcher } from "~/utils/domain-matcher";
 import { PARSER_PATTERNS, PATTERNS_IDX_TO_PARSER_IDX } from "~/utils/parser";
-import type { MatchService } from "~/utils/rpc";
 
-export const createMatchService = (): MatchService => {
+export const createMatchService = () => {
 	const parserMatcher = makeDomainMatcher(PARSER_PATTERNS);
 
 	return {

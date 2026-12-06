@@ -1,10 +1,12 @@
 import { createMemo } from "solid-js";
 import type { DictionaryResponse } from "~/utils/dictionary";
+import { lookupDictionary } from "~/utils/messaging";
 
 export const createDictionary = (
 	word: () => string,
-	lookupFn: (word: string) => Promise<DictionaryResponse | null> = (w) =>
-		window.rpc.lookup(w),
+	lookupFn: (
+		word: string,
+	) => Promise<DictionaryResponse | null> = lookupDictionary,
 ) =>
 	createMemo(async () => {
 		const trimmed = word().trim();

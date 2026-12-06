@@ -659,12 +659,6 @@ serverError = "Erreur du serveur Anthropic"
 failedToSet = "Impossible de définir les paramètres"
 streamFailed = "Impossible de définir le flux"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "Le transport a été fermé"
-streamError = "Erreur lors de l'envoi du flux"
-
 # Language Names
 
 [languages]

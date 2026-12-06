@@ -4,22 +4,25 @@ import type { LLMClient } from "~/utils/llm";
 import { PROMPTS } from "~/utils/prompt";
 import { type AnyPromptDef, normalizeInput } from "~/utils/prompt/dsl";
 import type { PromptId, PromptOutput } from "~/utils/prompt/id";
-import type {
-	TranslateOptions,
-	TranslateService,
-	TranslateStreamChunk,
-	TranslateUnaryResult,
-} from "~/utils/rpc";
 import type { ServiceSettings } from "~/utils/settings";
 import { estimateTokens } from "~/utils/token-estimate";
-import type { TranslateContext } from "~/utils/types";
+import type {
+	TranslateContext,
+	TranslateOptions,
+	TranslateStreamChunk,
+	TranslateUnaryResult,
+} from "~/utils/types";
 import { createTranslateCache } from "./cache";
 import {
 	createLLMStreamRunner,
 	runLLMUnary,
 	runTraditionalBatch,
 } from "./runners";
-import type { LLMServiceSettings, TranslateDeps } from "./types";
+import type {
+	LLMServiceSettings,
+	TranslateDeps,
+	TranslateService,
+} from "./types";
 
 const resolvePrompt = (promptId: PromptId): AnyPromptDef => {
 	// `promptId` crosses the RPC boundary, so the union is a compile-time
@@ -107,7 +110,6 @@ export const buildTranslateService = async (
 			ctx: TranslateContext,
 			options: TranslateOptions,
 			text: string | string[],
-			_meta?: unknown,
 			signal?: AbortSignal,
 		): Promise<TranslateUnaryResult> {
 			signal?.throwIfAborted();
@@ -297,7 +299,6 @@ export const buildTranslateService = async (
 			ctx: TranslateContext,
 			options: TranslateOptions,
 			text: string,
-			_meta?: unknown,
 			signal?: AbortSignal,
 		): AsyncGenerator<TranslateStreamChunk, void, unknown> {
 			const def = resolvePrompt(options.promptId);

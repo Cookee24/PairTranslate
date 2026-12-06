@@ -659,12 +659,6 @@ serverError = "Anthropicサーバーエラー"
 failedToSet = "設定に失敗しました"
 streamFailed = "ストリームの設定に失敗しました"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "トランスポートが閉じられました"
-streamError = "ストリーム送信時にエラーが発生しました"
-
 # Language Names
 
 [languages]

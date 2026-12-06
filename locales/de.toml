@@ -659,12 +659,6 @@ serverError = "Anthropic-Serverfehler"
 failedToSet = "Einstellungen konnten nicht festgelegt werden"
 streamFailed = "Stream konnte nicht festgelegt werden"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "Transport wurde geschlossen"
-streamError = "Fehler beim Senden des Streams"
-
 # Language Names
 
 [languages]

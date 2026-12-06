@@ -654,12 +654,6 @@ serverError = "Anthropic 服务器错误"
 failedToSet = "设置失败"
 streamFailed = "设置流失败"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "传输已被关闭"
-streamError = "发送流时出错"
-
 # Language Names
 
 [languages]

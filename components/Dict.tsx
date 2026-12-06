@@ -11,9 +11,9 @@ import {
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { useSettings } from "~/hooks/settings";
 import { createTranslation } from "~/hooks/translation";
+import { playAudio, stopAudio } from "~/utils/audio-iframe";
 import type { DictionaryEntry } from "~/utils/dictionary";
 import { t } from "~/utils/i18n";
-import { getIframeClient } from "~/utils/rpc/iframe-def";
 import { Alert } from "./Alert";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
@@ -90,24 +90,21 @@ export default (props: DictionaryEntry) => {
 	onSettled(() => {
 		return () => {
 			if (playingAudio()) {
-				void getIframeClient()
-					.then((c) => c.stop())
-					.catch(() => {});
+				void stopAudio().catch(() => {});
 			}
 		};
 	});
 
 	const toggleAudio = async (audioUrl: string) => {
 		try {
-			const client = await getIframeClient();
 			if (playingAudio() === audioUrl) {
-				await client.stop();
+				await stopAudio();
 				setPlayingAudio(null);
 				return;
 			}
 			setPlayingAudio(audioUrl);
 			try {
-				await client.play(audioUrl);
+				await playAudio(audioUrl);
 			} finally {
 				if (playingAudio() === audioUrl) {
 					setPlayingAudio(null);

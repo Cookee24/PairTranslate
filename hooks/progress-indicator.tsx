@@ -7,6 +7,7 @@ import {
 	createSignal,
 	useContext,
 } from "solid-js";
+import { subscribeQueueStatus } from "~/utils/messaging";
 import type { TranslateQueueStatus } from "~/utils/types";
 import { useSettings } from "./settings";
 
@@ -48,7 +49,7 @@ export function ProgressIndicatorProvider(props: { children: JSX.Element }) {
 
 		setStatus(undefined);
 		let cancelled = false;
-		const subscription = window.rpc.queueStatus(currentModel);
+		const subscription = subscribeQueueStatus(currentModel);
 
 		void (async () => {
 			try {

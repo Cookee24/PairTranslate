@@ -659,12 +659,6 @@ serverError = "Anthropic 服務器錯誤"
 failedToSet = "設置失敗"
 streamFailed = "設置流失敗"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "傳輸已被關閉"
-streamError = "發送流時出錯"
-
 # Language Names
 
 [languages]

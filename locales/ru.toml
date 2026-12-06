@@ -659,12 +659,6 @@ serverError = "Ошибка сервера Anthropic"
 failedToSet = "Ошибка при установке параметров"
 streamFailed = "Ошибка при установке потока"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "Транспорт был закрыт"
-streamError = "Ошибка при отправке потока"
-
 # Language Names
 
 [languages]

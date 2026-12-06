@@ -4,10 +4,15 @@ import type { computeCacheKey } from "~/utils/hasher";
 import type { ClientConfig, LLMClient, LLMProvider } from "~/utils/llm";
 import type { ServiceSettings, SettingsSchema } from "~/utils/settings";
 import type {
+	TranslateClient,
+	TranslateQueueStatus,
+} from "~/utils/types";
+import type {
 	TranslationConfig,
 	TranslationParams,
 	TranslationResult,
 } from "~/utils/translate";
+import type { TranslateClient, TranslateQueueStatus } from "~/utils/types";
 
 export type LLMServiceSettings = Extract<ServiceSettings, { type: "llm" }>;
 export type TraditionalServiceSettings = Extract<
@@ -43,4 +48,16 @@ export interface TranslateDeps {
 	createQueueHub: (limits: (modelId: string) => QueueLimits) => QueueHub;
 	createLLMClient: (provider: LLMProvider, config: ClientConfig) => LLMClient;
 	runTraditional: RunTraditionalFn;
+}
+
+export interface TranslateService extends TranslateClient {
+	clearCache(): Promise<void>;
+	queueStatus(
+		modelId: string,
+	): AsyncGenerator<TranslateQueueStatus, void, unknown>;
+}
+
+export interface TranslateService extends TranslateClient {
+	clearCache(): Promise<void>;
+	queueStatus(modelId: string): AsyncGenerator<TranslateQueueStatus, void, unknown>;
 }

@@ -659,12 +659,6 @@ serverError = "Anthropic 서버 오류"
 failedToSet = "설정에 실패했습니다"
 streamFailed = "스트림 설정에 실패했습니다"
 
-# RPC System Errors
-
-[errors.rpc]
-transportDisposed = "전송이 닫혔습니다"
-streamError = "스트림 전송 중 오류가 발생했습니다"
-
 # Language Names
 
 [languages]

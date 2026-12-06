@@ -201,7 +201,5 @@ export type DomainTimersMap = Record<
 	number | typeof DOMAIN_TIMER_UNTIL_CLOSE
 >;
 
-export const WXT_TRANSPORTATION_NAME = "wxt-transport";
-
 export const MS_TRANSLATOR_ID = "a404995f-8bf9-4e3c-86aa-bbc4698bc050"; // Fixed ID for Microsoft Translator
 export const OPEN_TRANSLATOR_POPUP_COMMAND = "open-translator-popup";

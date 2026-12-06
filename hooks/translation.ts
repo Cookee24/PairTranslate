@@ -14,13 +14,10 @@ import {
 	TranslateErrorType,
 } from "~/utils/errors";
 import { t } from "~/utils/i18n";
+import { translateClient } from "~/utils/messaging";
 import type { PromptCtxExtra } from "~/utils/prompt/ctx";
 import type { PromptId, PromptOutput } from "~/utils/prompt/id";
-import type {
-	Client,
-	TranslateService,
-	TranslateStreamChunk,
-} from "~/utils/rpc";
+import type { TranslateClient, TranslateStreamChunk } from "~/utils/types";
 import { mightUseProgressIndicator } from "./progress-indicator";
 
 export type BatchEntryStatus = "pending" | "done" | "error";
@@ -122,7 +119,7 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 		dstLang: () => string;
 		thinCache?: boolean;
 		ctx?: () => PromptCtxExtra<Id>;
-		rpc?: Pick<Client<TranslateService>, "unary">;
+		client?: Pick<TranslateClient, "unary">;
 	},
 ): BatchTranslationState {
 	const promptId = options.promptId;
@@ -131,7 +128,7 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 	const dstLangFn = options.dstLang;
 	const ctxFn = options.ctx ?? (() => ({}) as PromptCtxExtra<Id>);
 	const thinCache = options.thinCache ?? true;
-	const getRpc = () => options.rpc ?? window.rpc;
+	const getClient = () => options.client ?? translateClient;
 	const progressCtx = mightUseProgressIndicator();
 
 	const [entries, setEntries] = createStore<BatchTranslationEntry[]>([]);
@@ -178,7 +175,7 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 		const controller = new AbortController();
 		activeControllers.add(controller);
 
-		getRpc()
+		getClient()
 			.unary(
 				p.ctx,
 				{
@@ -244,7 +241,7 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 		const controller = new AbortController();
 		activeControllers.add(controller);
 
-		getRpc()
+		getClient()
 			.unary(
 				p.ctx,
 				{
@@ -343,7 +340,7 @@ export function createTranslation<Id extends PromptId>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => PromptCtxExtra<Id>;
-		rpc?: Pick<Client<TranslateService>, "unary" | "stream">;
+		client?: TranslateClient;
 	},
 ): TranslationState<string>;
 /** A completed request resolves to whatever the prompt's `parse` produces. */
@@ -356,7 +353,7 @@ export function createTranslation<Id extends PromptId>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => PromptCtxExtra<Id>;
-		rpc?: Pick<Client<TranslateService>, "unary" | "stream">;
+		client?: TranslateClient;
 	},
 ): TranslationState<PromptOutput<Id>>;
 export function createTranslation<T>(
@@ -368,7 +365,7 @@ export function createTranslation<T>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => Record<string, unknown>;
-		rpc?: Pick<Client<TranslateService>, "unary" | "stream">;
+		client?: TranslateClient;
 	},
 ): TranslationState<T> {
 	const modelIdFn = options.modelId;
@@ -377,7 +374,7 @@ export function createTranslation<T>(
 	const promptId = options.promptId;
 	const ctxFn = options.ctx ?? (() => ({}));
 	const isStream = options.stream ?? false;
-	const getRpc = () => options.rpc ?? window.rpc;
+	const getClient = () => options.client ?? translateClient;
 	const progressCtx = mightUseProgressIndicator();
 
 	const [state, setState] = createStore<SingleStateStore<T>>({
@@ -425,7 +422,7 @@ export function createTranslation<T>(
 		if (modelId === undefined) return;
 
 		const endTracking = progressCtx?.beginRequest(modelId);
-		const listener = getRpc().stream(
+		const listener = getClient().stream(
 			p.ctx,
 			{
 				modelId,
@@ -491,7 +488,7 @@ export function createTranslation<T>(
 		if (modelId === undefined) return;
 
 		const endTracking = progressCtx?.beginRequest(modelId);
-		getRpc()
+		getClient()
 			.unary(
 				p.ctx,
 				{
