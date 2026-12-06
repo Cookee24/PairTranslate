@@ -125,44 +125,50 @@ export const test = base.extend<ExtensionFixtures>({
 			],
 		});
 
+		const forwardMicrosoftTranslate = async (route: {
+			request: () => {
+				url: () => string;
+				postDataJSON: () => unknown;
+			};
+			fulfill: (options: {
+				status: number;
+				contentType: string;
+				body: string;
+			}) => Promise<void>;
+		}) => {
+			const request = route.request();
+			const requestUrl = new URL(request.url());
+			const to = requestUrl.searchParams.get("to") || "en";
+			const body = request.postDataJSON();
+			const items = Array.isArray(body) ? body : [];
+			const targetUrl = new URL("/microsoft/translate", mockServer.url);
+			targetUrl.search = requestUrl.search;
+
+			const response = await fetch(targetUrl, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(items),
+			});
+			const json = await response.text();
+			await route.fulfill({
+				status: response.status,
+				contentType: "application/json",
+				body:
+					json ||
+					JSON.stringify(
+						items.map(() => ({ translations: [{ text: "", to }] })),
+					),
+			});
+		};
+
 		await context.route(
-			"https://edge.microsoft.com/translate/auth",
-			async (route) => {
-				await route.fulfill({
-					status: 200,
-					contentType: "text/plain",
-					body: "mock-edge-jwt",
-				});
-			},
+			"https://edge.microsoft.com/translate/translatetext**",
+			forwardMicrosoftTranslate,
 		);
 
 		await context.route(
 			"https://api.cognitive.microsofttranslator.com/**",
-			async (route) => {
-				const request = route.request();
-				const requestUrl = new URL(request.url());
-				const to = requestUrl.searchParams.get("to") || "en";
-				const body = request.postDataJSON() as Array<{ Text?: string }> | null;
-				const items = Array.isArray(body) ? body : [];
-				const targetUrl = new URL("/microsoft/translate", mockServer.url);
-				targetUrl.search = requestUrl.search;
-
-				const response = await fetch(targetUrl, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(items),
-				});
-				const json = await response.text();
-				await route.fulfill({
-					status: response.status,
-					contentType: "application/json",
-					body:
-						json ||
-						JSON.stringify(
-							items.map(() => ({ translations: [{ text: "", to }] })),
-						),
-				});
-			},
+			forwardMicrosoftTranslate,
 		);
 
 		await context.route(

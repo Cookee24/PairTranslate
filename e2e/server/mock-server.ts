@@ -457,20 +457,23 @@ export async function createMockServer(): Promise<MockServerController> {
 		if (req.method === "POST" && path === "/microsoft/translate") {
 			const to = query.to || "en";
 			const items = Array.isArray(parsedBody)
-				? (parsedBody as Array<{ Text?: string }>)
+				? (parsedBody as Array<string | { Text?: string }>)
 				: [];
 			const revTag = revision > 1 ? `#${revision}` : "";
 			sendJson(
 				res,
 				200,
-				items.map((item) => ({
-					translations: [
-						{
-							text: `[MS${revTag}:${to}] ${item.Text ?? ""}`,
-							to,
-						},
-					],
-				})),
+				items.map((item) => {
+					const text = typeof item === "string" ? item : (item?.Text ?? "");
+					return {
+						translations: [
+							{
+								text: `[MS${revTag}:${to}] ${text}`,
+								to,
+							},
+						],
+					};
+				}),
 			);
 			return;
 		}
