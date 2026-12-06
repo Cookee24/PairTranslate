@@ -2,15 +2,14 @@ import { definePrompt } from "../dsl";
 import { join, numbered, section, when } from "../text";
 import { pageSection, targetSpan, translatorPreamble } from "./shared";
 
-const BANK_EXAMPLE = `<example>
+const bankExample = (dst: string) => `<example>
 ## INPUT
 
 We had a picnic by the <target>bank</target> of the river.
 
-## OUTPUT
+## OUTPUT (in ${dst})
 
-岸
-
+[Translation of "bank" (riverbank) in ${dst}]
 </example>`;
 
 const longTextExample = (dst: string) => `<example>
@@ -42,7 +41,7 @@ export const translatePrompt = definePrompt<"translate">({
 					),
 				),
 			),
-			BANK_EXAMPLE,
+			bankExample(ctx.lang.dst),
 			longTextExample(ctx.lang.dst),
 			pageSection(ctx.page),
 		),

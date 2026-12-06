@@ -55,3 +55,36 @@ test("handles stream tasks and completes after iterator finishes", async () => {
 	const end = await iterator.next();
 	expect(end.done).toBe(true);
 });
+
+test("cancelling a queued task via AbortSignal removes it without consuming tokens", async () => {
+	const queue = createModelQueue("model", createLimits(), () => {});
+	let releaseFirst: (() => void) | undefined;
+	const first = queue.enqueueUnary(
+		() =>
+			new Promise<UnaryResult<string>>((resolve) => {
+				releaseFirst = () => resolve({ value: "first", completionTokens: 0 });
+			}),
+		100,
+	);
+
+	const ac = new AbortController();
+	let secondStarted = false;
+	const second = queue.enqueueUnary(
+		async () => {
+			secondStarted = true;
+			return { value: "second", completionTokens: 0 };
+		},
+		400,
+		ac.signal,
+	);
+
+	expect(queue.status().queued).toBe(1);
+	ac.abort();
+	await expect(second).rejects.toThrow("Aborted");
+	expect(secondStarted).toBe(false);
+	expect(queue.status().queued).toBe(0);
+	expect(queue.status().tokensAvailable).toBe(900);
+
+	releaseFirst?.();
+	expect(await first).toBe("first");
+});

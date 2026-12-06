@@ -1,16 +1,20 @@
 import { createEffect, createSignal } from "solid-js";
 import { useSettings } from "~/hooks/settings";
+import { useWebsiteRule } from "~/hooks/website-rule";
 import { selectionListener } from "../selection";
 import type { SelectEvent } from "../types";
 import Tip from "./Tip";
 
 export default () => {
 	const { settings } = useSettings();
+	const websiteRule = useWebsiteRule();
 	const [selectEvent, setSelectionEvent] = createSignal<SelectEvent>();
 
 	createEffect(
 		() =>
-			settings.general.enabled && settings.interactions.selectionPopupEnabled,
+			settings.general.enabled &&
+			(websiteRule.selectionPopupEnabled ??
+				settings.interactions.selectionPopupEnabled),
 		(active) => {
 			if (!active) {
 				setSelectionEvent(undefined);

@@ -16,7 +16,11 @@ import {
 import { t } from "~/utils/i18n";
 import type { PromptCtxExtra } from "~/utils/prompt/ctx";
 import type { PromptId, PromptOutput } from "~/utils/prompt/id";
-import type { AllServices } from "~/utils/rpc";
+import type {
+	Client,
+	TranslateService,
+	TranslateStreamChunk,
+} from "~/utils/rpc";
 import { mightUseProgressIndicator } from "./progress-indicator";
 
 export type BatchEntryStatus = "pending" | "done" | "error";
@@ -50,30 +54,6 @@ export interface TranslationState<T> {
 	error: Accessor<TranslateError | undefined>;
 	retry: () => void;
 }
-
-type TranslateUnaryPayload<T> =
-	| T
-	| {
-			output: T;
-			reasoning?: string;
-	  };
-
-const normalizeUnaryResponse = <T>(
-	resp: TranslateUnaryPayload<T>,
-): { output: T; reasoning?: string } => {
-	if (resp && typeof resp === "object" && "output" in resp) {
-		return resp as { output: T; reasoning?: string };
-	}
-	return {
-		output: resp as T,
-		reasoning: undefined,
-	};
-};
-
-type TranslationStreamChunk = {
-	content?: string;
-	reasoning?: string;
-};
 
 const noModelError = () =>
 	createTranslateError(
@@ -142,7 +122,7 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 		dstLang: () => string;
 		thinCache?: boolean;
 		ctx?: () => PromptCtxExtra<Id>;
-		rpc?: Pick<AllServices, "unary">;
+		rpc?: Pick<Client<TranslateService>, "unary">;
 	},
 ): BatchTranslationState {
 	const promptId = options.promptId;
@@ -214,10 +194,9 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 			)
 			.then((resp) => {
 				if (controller.signal.aborted || gen !== generation) return;
-				const normalized = normalizeUnaryResponse<(string | undefined)[]>(resp);
-				const translated = Array.isArray(normalized.output)
-					? normalized.output
-					: [normalized.output];
+				const translated = Array.isArray(resp.output)
+					? (resp.output as (string | undefined)[])
+					: [resp.output as string | undefined];
 
 				setEntries((draft) => {
 					for (let i = 0; i < p.texts.length; i++) {
@@ -274,16 +253,16 @@ export function createBatchTranslation<Id extends BatchPromptId>(
 					srcLang: p.srcLang,
 					dstLang: p.dstLang,
 					cleanCache: true,
+					thinCache: true,
 				},
-				targetText,
+				[targetText],
 				controller.signal,
 			)
 			.then((resp) => {
 				if (controller.signal.aborted || gen !== generation) return;
-				const normalized = normalizeUnaryResponse<string | string[]>(resp);
-				const value = Array.isArray(normalized.output)
-					? normalized.output[0]
-					: normalized.output;
+				const value = Array.isArray(resp.output)
+					? (resp.output[0] as string | undefined)
+					: (resp.output as string | undefined);
 				setEntries((draft) => {
 					if (value) {
 						draft[index] = { status: "done", text: value };
@@ -364,7 +343,7 @@ export function createTranslation<Id extends PromptId>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => PromptCtxExtra<Id>;
-		rpc?: Pick<AllServices, "unary" | "stream">;
+		rpc?: Pick<Client<TranslateService>, "unary" | "stream">;
 	},
 ): TranslationState<string>;
 /** A completed request resolves to whatever the prompt's `parse` produces. */
@@ -377,7 +356,7 @@ export function createTranslation<Id extends PromptId>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => PromptCtxExtra<Id>;
-		rpc?: Pick<AllServices, "unary" | "stream">;
+		rpc?: Pick<Client<TranslateService>, "unary" | "stream">;
 	},
 ): TranslationState<PromptOutput<Id>>;
 export function createTranslation<T>(
@@ -389,7 +368,7 @@ export function createTranslation<T>(
 		srcLang: () => string | undefined;
 		dstLang: () => string;
 		ctx?: () => Record<string, unknown>;
-		rpc?: Pick<AllServices, "unary" | "stream">;
+		rpc?: Pick<Client<TranslateService>, "unary" | "stream">;
 	},
 ): TranslationState<T> {
 	const modelIdFn = options.modelId;
@@ -438,7 +417,9 @@ export function createTranslation<T>(
 		p: SingleParams,
 		cleanCache: boolean,
 		controller: AbortController,
-		onIterator: (iter: AsyncGenerator<unknown, void, unknown> | null) => void,
+		onIterator: (
+			iter: AsyncGenerator<TranslateStreamChunk, void, unknown> | null,
+		) => void,
 	) => {
 		const modelId = p.modelId;
 		if (modelId === undefined) return;
@@ -459,7 +440,7 @@ export function createTranslation<T>(
 		onIterator(listener);
 
 		try {
-			for await (const chunk of listener as AsyncGenerator<TranslationStreamChunk>) {
+			for await (const chunk of listener) {
 				if (controller.signal.aborted) break;
 				setState((draft) => {
 					draft.status = "streaming";
@@ -525,12 +506,11 @@ export function createTranslation<T>(
 			)
 			.then((resp) => {
 				if (controller.signal.aborted) return;
-				const normalized = normalizeUnaryResponse<T>(resp);
 				setState((draft) => {
 					draft.status = "done";
 					draft.error = undefined;
-					draft.data = normalized.output;
-					draft.reasoning = normalized.reasoning;
+					draft.data = resp.output as T;
+					draft.reasoning = resp.reasoning;
 					draft.reasoningStreaming = false;
 				});
 			})

@@ -211,6 +211,8 @@ export const convertFromTranslationError = (error: unknown): TranslateError => {
 
 // Convert generic errors to TranslateError
 export const convertGenericError = (error: unknown): TranslateError => {
+	if (isTranslateError(error)) return error;
+
 	const message = extractMeaningfulMessage(error, "Unknown error");
 	const code = extractErrorCode(error);
 

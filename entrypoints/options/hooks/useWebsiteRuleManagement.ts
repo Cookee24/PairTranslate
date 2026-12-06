@@ -8,6 +8,7 @@ export interface UseWebsiteRuleManagementReturn {
 	handleAddRule: () => void;
 	handleEditRule: (index: number) => void;
 	handleDeleteRule: (index: number) => void;
+	handleMoveRule: (index: number, direction: -1 | 1) => void;
 	handleSaveRule: (config: WebsiteRuleSettings) => void;
 	handleCloseModal: () => void;
 }
@@ -46,6 +47,25 @@ export function useWebsiteRuleManagement(
 		});
 	};
 
+	const handleMoveRule = (index: number, direction: -1 | 1) => {
+		const target = index + direction;
+		mutateRules((draft) => {
+			if (
+				index < 0 ||
+				index >= draft.length ||
+				target < 0 ||
+				target >= draft.length
+			) {
+				return;
+			}
+			const current = draft[index];
+			const adjacent = draft[target];
+			if (!current || !adjacent) return;
+			draft[index] = adjacent;
+			draft[target] = current;
+		});
+	};
+
 	const handleSaveRule = (config: WebsiteRuleSettings) => {
 		const current = editingRule();
 		const plain = structuredClone(snapshot(config));
@@ -70,6 +90,7 @@ export function useWebsiteRuleManagement(
 		handleAddRule,
 		handleEditRule,
 		handleDeleteRule,
+		handleMoveRule,
 		handleSaveRule,
 		handleCloseModal,
 	};

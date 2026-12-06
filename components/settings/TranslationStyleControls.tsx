@@ -36,11 +36,7 @@ export const TranslationStyleControls = (
 		props.onChange(next);
 	};
 
-	const isCustomized = () => {
-		const v = props.value;
-		if (!v) return false;
-		return Boolean(v.bold || v.italic || v.underline || v.background);
-	};
+	const hasOverride = () => props.value !== undefined;
 
 	return (
 		<div class={["pt-stack pt-stack--sm", props.class]}>
@@ -107,9 +103,7 @@ export const TranslationStyleControls = (
 					/>
 				</Button>
 
-				<Show
-					when={props.allowUnset && props.value !== undefined && isCustomized()}
-				>
+				<Show when={props.allowUnset && hasOverride()}>
 					<Button
 						size="sm"
 						variant="ghost"

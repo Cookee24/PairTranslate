@@ -26,7 +26,10 @@ import {
 } from "~/utils/constants";
 import { copyToClipboard } from "~/utils/copy";
 import { t } from "~/utils/i18n";
-import { getMarkdownFromSection } from "~/utils/markdown";
+import {
+	getMarkdownWithUrlsFromSection,
+	restoreMarkdownUrls,
+} from "~/utils/markdown";
 import { getPageContext } from "~/utils/page-context";
 import type { DOMSection } from "~/utils/parser/types";
 import { estimateTokens } from "~/utils/token-estimate";
@@ -37,6 +40,7 @@ import { NativeLoading } from "./Loading";
 interface BatchChunk {
 	sections: DOMSection[];
 	texts: string[];
+	urls: string[][];
 }
 
 interface TooltipPayload {
@@ -104,6 +108,7 @@ const onTapEvent = (
 const TranslatedItem = (props: {
 	section: DOMSection;
 	entry: BatchTranslationEntry | undefined;
+	urls: string[];
 	hideOriginal: boolean;
 	iconVisible: boolean;
 	onRetry: () => void;
@@ -138,10 +143,15 @@ const TranslatedItem = (props: {
 }) => {
 	let iconEl: Element | undefined;
 
+	const restoredText = createMemo(() => {
+		const raw = props.entry?.text;
+		return raw ? restoreMarkdownUrls(raw, props.urls) : raw;
+	});
+
 	const buildPayload = (isDone: boolean): TooltipPayload => {
 		const entry = props.entry;
 		return {
-			text: entry?.text,
+			text: restoredText(),
 			error: entry?.error?.message,
 			isDone,
 			onRetry: props.onRetry,
@@ -225,14 +235,14 @@ const TranslatedItem = (props: {
 					)}
 				</Match>
 				<Match when={props.entry?.status === "done" ? props.entry : undefined}>
-					{(doneEntry) => (
+					{() => (
 						<>
 							<span
 								ref={[onTextEnter, onTextLeave, ...onTextTap]}
 								{...{ [DATA_TRANSLATION_TEXT]: "" }}
 							>
-								{(doneEntry().text?.length || 0) > 8 && <br />}
-								<Md text={doneEntry().text ?? ""} />
+								{(restoredText()?.length || 0) > 8 && <br />}
+								<Md text={restoredText() ?? ""} />
 							</span>
 							<button
 								type="button"
@@ -319,6 +329,7 @@ const BatchChunkView = (props: {
 					<TranslatedItem
 						section={section}
 						entry={entries[index()]}
+						urls={props.chunk.urls[index()] ?? []}
 						hideOriginal={props.hideOriginal}
 						iconVisible={props.revealedSection === section}
 						onRetry={() => retry(index())}
@@ -347,11 +358,13 @@ export const BatchInTextTranslation = (props: BatchInTextTranslationProps) => {
 	const websiteRule = useWebsiteRule();
 	usePageStyles(() => props.sections.length > 0);
 
-	const modelId = createMemo(
-		() =>
-			websiteRule.inTextTranslateModel ??
-			settings.translate.inTextTranslateModel,
-	);
+	const modelId = createMemo(() => {
+		const ruleModel = websiteRule.inTextTranslateModel;
+		if (ruleModel && settings.services[ruleModel]) {
+			return ruleModel;
+		}
+		return settings.translate.inTextTranslateModel;
+	});
 	const srcLang = createMemo(
 		() => websiteRule.sourceLang ?? settings.translate.sourceLang,
 	);
@@ -442,11 +455,12 @@ export const BatchInTextTranslation = (props: BatchInTextTranslationProps) => {
 		const nextChunks: BatchChunk[] = [];
 		let curSections: DOMSection[] = [];
 		let curTexts: string[] = [];
+		let curUrls: string[][] = [];
 		let curTokens = 0;
 
 		for (const section of unbatched) {
 			committedSections.add(section);
-			const text = getMarkdownFromSection(section);
+			const { text, urls } = getMarkdownWithUrlsFromSection(section);
 			const tokens = estimateTokens(text);
 
 			const wouldOverflowCount = curSections.length >= maxBatchSize;
@@ -454,19 +468,29 @@ export const BatchInTextTranslation = (props: BatchInTextTranslationProps) => {
 				curSections.length > 0 && curTokens + tokens > maxTokensPerBatch;
 
 			if (wouldOverflowCount || wouldOverflowTokens) {
-				nextChunks.push({ sections: curSections, texts: curTexts });
+				nextChunks.push({
+					sections: curSections,
+					texts: curTexts,
+					urls: curUrls,
+				});
 				curSections = [];
 				curTexts = [];
+				curUrls = [];
 				curTokens = 0;
 			}
 
 			curSections.push(section);
 			curTexts.push(text);
+			curUrls.push(urls);
 			curTokens += tokens;
 		}
 
 		if (curSections.length > 0) {
-			nextChunks.push({ sections: curSections, texts: curTexts });
+			nextChunks.push({
+				sections: curSections,
+				texts: curTexts,
+				urls: curUrls,
+			});
 		}
 
 		setChunks((prev) => [...prev, ...nextChunks]);

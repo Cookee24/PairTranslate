@@ -1,4 +1,11 @@
-import { GlobeLock, Pencil, Plus, Trash2 } from "@lucide/solid";
+import {
+	ArrowDown,
+	ArrowUp,
+	GlobeLock,
+	Pencil,
+	Plus,
+	Trash2,
+} from "@lucide/solid";
 import { createEffect, createSignal, For, Show, snapshot } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { Button } from "~/components/Button";
@@ -31,6 +38,7 @@ export default (props: { navId: string }) => {
 		urlPatterns: [],
 	});
 	const [initialSnapshot, setInitialSnapshot] = createSignal("");
+	const [patternRequiredError, setPatternRequiredError] = createSignal("");
 
 	const ruleMgmt = useWebsiteRuleManagement(
 		() => settings.websiteRules,
@@ -50,6 +58,7 @@ export default (props: { navId: string }) => {
 			setDraftRule(seed);
 			setInitialSnapshot(JSON.stringify(seed));
 			setShowConfirmClose(false);
+			setPatternRequiredError("");
 		},
 	);
 
@@ -64,6 +73,11 @@ export default (props: { navId: string }) => {
 	};
 
 	const handleConfirmSave = () => {
+		if (draftRule().urlPatterns.length === 0) {
+			setPatternRequiredError(t("websiteRule.errorPatternsRequired"));
+			return;
+		}
+		setPatternRequiredError("");
 		ruleMgmt.handleSaveRule(draftRule());
 		ruleMgmt.handleCloseModal();
 	};
@@ -195,6 +209,29 @@ export default (props: { navId: string }) => {
 														</strong>
 													</span>
 												</Show>
+												<Show
+													when={(() => {
+														const id = entry()[1].inTextTranslateModel;
+														return id ? settings.services[id] : undefined;
+													})()}
+												>
+													{(svc) => (
+														<span class="pt-text-xs">
+															{t("settings.translation.inTextTranslateModel")}:{" "}
+															<strong>{svc().name}</strong>
+														</span>
+													)}
+												</Show>
+												<Show when={entry()[1].translateFullPage !== undefined}>
+													<span class="pt-text-xs">
+														{t("settings.translation.translateFullPage")}:{" "}
+														<strong>
+															{entry()[1].translateFullPage
+																? t("settings.translation.fullPage")
+																: t("settings.translation.visible")}
+														</strong>
+													</span>
+												</Show>
 											</div>
 										</td>
 										<td>
@@ -206,6 +243,44 @@ export default (props: { navId: string }) => {
 										</td>
 										<td class="pt-table__actions">
 											<div class="pt-row">
+												<Tooltip tip={t("websiteRule.moveUp")}>
+													<Button
+														size="xs"
+														variant="ghost"
+														iconOnly
+														disabled={entry()[0] === 0}
+														aria-label={`${t("websiteRule.moveUp")} #${entry()[0] + 1}`}
+														onClick={() =>
+															ruleMgmt.handleMoveRule(entry()[0], -1)
+														}
+													>
+														<ArrowUp
+															size={14}
+															strokeWidth={1.75}
+															aria-hidden="true"
+														/>
+													</Button>
+												</Tooltip>
+												<Tooltip tip={t("websiteRule.moveDown")}>
+													<Button
+														size="xs"
+														variant="ghost"
+														iconOnly
+														disabled={
+															entry()[0] === ruleMgmt.rules().length - 1
+														}
+														aria-label={`${t("websiteRule.moveDown")} #${entry()[0] + 1}`}
+														onClick={() =>
+															ruleMgmt.handleMoveRule(entry()[0], 1)
+														}
+													>
+														<ArrowDown
+															size={14}
+															strokeWidth={1.75}
+															aria-hidden="true"
+														/>
+													</Button>
+												</Tooltip>
 												<Tooltip tip={t("common.edit")}>
 													<Button
 														size="xs"
@@ -268,7 +343,16 @@ export default (props: { navId: string }) => {
 					</>
 				}
 			>
-				<WebsiteRuleEditor s={draftRule()} onSave={setDraftRule} />
+				<WebsiteRuleEditor
+					s={draftRule()}
+					patternRequiredError={patternRequiredError()}
+					onSave={(next) => {
+						setDraftRule(next);
+						if (next.urlPatterns.length > 0 && patternRequiredError()) {
+							setPatternRequiredError("");
+						}
+					}}
+				/>
 			</Dialog>
 
 			<Dialog

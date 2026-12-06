@@ -1,4 +1,4 @@
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { createDomainEnabledTimer } from "~/hooks/domain-timer";
 import { createKeyboardShortcut } from "~/hooks/keyboard-shortcut";
 import { useSettings } from "~/hooks/settings";
@@ -19,20 +19,34 @@ export default () => {
 		createSignal<HTMLElement>();
 	const [domainTimerRemaining] = createDomainEnabledTimer();
 
-	createEffect(
-		() => websiteRule.enableTranslation,
-		(enabledByRule) => {
-			if (enabledByRule !== undefined) {
-				setInTextTranslateEnabled(enabledByRule);
-			}
-		},
+	const inputTranslateEnabled = createMemo(
+		() =>
+			websiteRule.inputTranslateEnabled ??
+			settings.interactions.inputTranslateEnabled,
+	);
+	const selectionTranslateEnabled = createMemo(
+		() =>
+			websiteRule.selectionTranslateEnabled ??
+			settings.interactions.selectionTranslateEnabled,
 	);
 
 	createEffect(
-		() => domainTimerRemaining() !== undefined,
-		(timerActive) => {
+		() =>
+			[
+				websiteRule.enableTranslation,
+				domainTimerRemaining() !== undefined,
+			] as const,
+		([enabledByRule, timerActive], prev) => {
 			if (timerActive) {
 				setInTextTranslateEnabled(true);
+				return;
+			}
+			if (enabledByRule !== undefined) {
+				setInTextTranslateEnabled(enabledByRule);
+				return;
+			}
+			if (prev && (prev[0] !== undefined || prev[1])) {
+				setInTextTranslateEnabled(false);
 			}
 		},
 	);
@@ -41,7 +55,7 @@ export default () => {
 		() => settings.interactions.keyboardShortcut,
 		(event, inInput) => {
 			if (inInput) {
-				if (settings.interactions.inputTranslateEnabled) {
+				if (inputTranslateEnabled()) {
 					setInputTranslateElement(event.target as HTMLElement);
 				}
 				return;
@@ -76,14 +90,14 @@ export default () => {
 				<InTextTranslator />
 			</Show>
 
-			<Show when={settings.interactions.inputTranslateEnabled}>
+			<Show when={inputTranslateEnabled()}>
 				<InputTranslator
 					element={inputTranslateElement()}
 					onClose={() => setInputTranslateElement(undefined)}
 				/>
 			</Show>
 
-			<Show when={settings.interactions.selectionTranslateEnabled}>
+			<Show when={selectionTranslateEnabled()}>
 				<SelectionInTextTranslator />
 			</Show>
 		</>

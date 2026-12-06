@@ -12,6 +12,7 @@ import {
 import { TranslationStyleControls } from "~/components/settings/TranslationStyleControls";
 import { useSettings } from "~/hooks/settings";
 import { SUPPORTED_LANGUAGES } from "~/utils/constants";
+import { normalizeDomainPattern } from "~/utils/domain-matcher";
 import { t } from "~/utils/i18n";
 import type { WebsiteRuleSettings } from "~/utils/settings/def";
 import { selectServicesByType } from "~/utils/settings/services";
@@ -19,6 +20,7 @@ import { selectServicesByType } from "~/utils/settings/services";
 interface WebsiteRuleEditorProps {
 	s: WebsiteRuleSettings;
 	onSave: (s: WebsiteRuleSettings) => void;
+	patternRequiredError?: string;
 }
 
 const cloneRule = (rule: WebsiteRuleSettings): WebsiteRuleSettings => {
@@ -48,7 +50,10 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 		() =>
 			props.s.translateFullPage !== undefined ||
 			props.s.filterInteractive !== undefined ||
-			props.s.translationStyle !== undefined,
+			props.s.translationStyle !== undefined ||
+			props.s.selectionPopupEnabled !== undefined ||
+			props.s.selectionTranslateEnabled !== undefined ||
+			props.s.inputTranslateEnabled !== undefined,
 	);
 
 	const commit = (mutator: (draft: WebsiteRuleSettings) => void) => {
@@ -94,9 +99,14 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 	]);
 
 	const handleAddPattern = () => {
-		const pattern = patternInput().trim();
-		if (!pattern) {
+		const raw = patternInput().trim();
+		if (!raw) {
 			setPatternError(t("websiteRule.errorPatternRequired"));
+			return;
+		}
+		const pattern = normalizeDomainPattern(raw);
+		if (!pattern) {
+			setPatternError(t("websiteRule.errorPatternInvalid"));
 			return;
 		}
 		if (props.s.urlPatterns.includes(pattern)) {
@@ -146,9 +156,9 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 					</Button>
 				</div>
 
-				<Show when={patternError()}>
+				<Show when={patternError() || props.patternRequiredError}>
 					<p class="pt-field__error" role="alert">
-						{patternError()}
+						{patternError() || props.patternRequiredError}
 					</p>
 				</Show>
 
@@ -303,7 +313,12 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 					<OptionSelect
 						label={t("settings.translation.inTextTranslateModel")}
 						options={modelOptions()}
-						value={props.s.inTextTranslateModel ?? GLOBAL_DEFAULT_SENTINEL}
+						value={
+							props.s.inTextTranslateModel &&
+							settings.services[props.s.inTextTranslateModel]
+								? props.s.inTextTranslateModel
+								: GLOBAL_DEFAULT_SENTINEL
+						}
 						onChange={(e) => {
 							const val = e.currentTarget.value;
 							commit((draft) => {
@@ -431,6 +446,58 @@ export const WebsiteRuleEditor = (props: WebsiteRuleEditorProps) => {
 									/>
 								)}
 							</FormField>
+
+							<For
+								each={
+									[
+										{
+											key: "selectionPopupEnabled",
+											label: t("settings.basic.selectionPopupEnabled"),
+											helper: t("settings.basic.selectionPopupEnabledDesc"),
+										},
+										{
+											key: "selectionTranslateEnabled",
+											label: t("settings.basic.selectionTranslateEnabled"),
+											helper: t("settings.basic.selectionTranslateEnabledDesc"),
+										},
+										{
+											key: "inputTranslateEnabled",
+											label: t("settings.basic.inputTranslateEnabled"),
+											helper: t("settings.basic.inputTranslateEnabledDesc"),
+										},
+									] as const
+								}
+							>
+								{(field) => (
+									<FormField
+										isGroup
+										label={field.label}
+										helperText={field.helper}
+									>
+										{(ctx) => (
+											<SegmentedControl
+												size="sm"
+												full
+												aria-labelledby={ctx.id}
+												value={toTriState(props.s[field.key])}
+												onChange={(val) =>
+													commit((draft) => {
+														draft[field.key] = fromTriState(val);
+													})
+												}
+												options={[
+													{
+														value: "default",
+														label: t("common.globalDefault"),
+													},
+													{ value: "true", label: t("common.yes") },
+													{ value: "false", label: t("common.no") },
+												]}
+											/>
+										)}
+									</FormField>
+								)}
+							</For>
 						</FormGrid>
 					</div>
 				</Show>

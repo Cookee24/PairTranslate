@@ -31,7 +31,7 @@ describe("hooks/translation", () => {
 		const abortedSignals: AbortSignal[] = [];
 
 		const rpc = {
-			unary: async () => "",
+			unary: async () => ({ output: "" }),
 			async *stream(
 				_ctx: unknown,
 				opts: { cleanCache?: boolean },
@@ -114,7 +114,7 @@ describe("hooks/translation", () => {
 				rpc: {
 					unary: async () => {
 						rpcCalled = true;
-						return "";
+						return { output: "" };
 					},
 					async *stream() {},
 				},
@@ -135,10 +135,11 @@ describe("hooks/translation", () => {
 		const rpc = {
 			unary: async (_ctx: unknown, _opts: unknown, text: unknown) => {
 				callCount++;
-				if (Array.isArray(text)) {
-					return ["ONE", undefined, "THREE"];
+				if (Array.isArray(text) && text.length > 1) {
+					return { output: ["ONE", undefined, "THREE"] };
 				}
-				return `FIXED:${String(text)}`;
+				const item = Array.isArray(text) ? text[0] : text;
+				return { output: [`FIXED:${String(item)}`] };
 			},
 		};
 
@@ -182,7 +183,7 @@ describe("hooks/translation", () => {
 		const rpc = {
 			unary: async () => {
 				callCount++;
-				return "OK";
+				return { output: "OK" };
 			},
 			async *stream() {},
 		};

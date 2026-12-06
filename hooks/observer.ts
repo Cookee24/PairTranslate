@@ -1,80 +1,117 @@
 import { getOwner, onCleanup } from "solid-js";
 
-export function createNodeObserver() {
-	let callbacks = new WeakMap<
-		Element,
-		[(intersectOrRemove: boolean) => void]
-	>();
+type ListenerMap = WeakMap<Element, Set<() => void>>;
+
+const resolveElement = (node: Node): Element | null =>
+	node instanceof Element ? node : node.parentElement;
+
+const addListener = (
+	map: ListenerMap,
+	element: Element,
+	listener: () => void,
+) => {
+	let listeners = map.get(element);
+	if (!listeners) {
+		listeners = new Set();
+		map.set(element, listeners);
+	}
+	listeners.add(listener);
+};
+
+const flushListeners = (map: ListenerMap, element: Element) => {
+	const listeners = map.get(element);
+	if (!listeners) return;
+	map.delete(element);
+	for (const listener of listeners) {
+		listener();
+	}
+};
+
+export function createNodeObserver(options?: IntersectionObserverInit) {
+	let intersectListeners: ListenerMap = new WeakMap();
+	let removeListeners: ListenerMap = new WeakMap();
+	let disconnected = false;
+
 	const intersectionObserver = new IntersectionObserver((entries) => {
 		for (const entry of entries) {
-			if (entry.isIntersecting) {
-				const element = entry.target;
-				triggerListener(element, true);
-			}
+			if (!entry.isIntersecting) continue;
+			const element = entry.target;
+			// Stop observing intersection once entered; DOM removal is still tracked below.
+			intersectionObserver.unobserve(element);
+			flushListeners(intersectListeners, element);
 		}
-	});
+	}, options);
+
+	const handleElementRemoved = (element: Element) => {
+		intersectionObserver.unobserve(element);
+		intersectListeners.delete(element);
+		flushListeners(removeListeners, element);
+	};
+
 	const mutationObserver = new MutationObserver((mutations) => {
 		for (const mutation of mutations) {
 			for (const removedNode of mutation.removedNodes) {
-				if (removedNode.nodeType === Node.ELEMENT_NODE) {
-					if (removedNode instanceof HTMLElement) {
-						triggerListener(removedNode, false);
+				if (!(removedNode instanceof Element) || removedNode.isConnected) {
+					continue;
+				}
+				handleElementRemoved(removedNode);
+				if (removedNode.firstElementChild) {
+					const walker = document.createTreeWalker(
+						removedNode,
+						NodeFilter.SHOW_ELEMENT,
+					);
+					let current = walker.nextNode();
+					while (current) {
+						handleElementRemoved(current as Element);
+						current = walker.nextNode();
 					}
 				}
 			}
 		}
 	});
 
-	const triggerListener = (element: Element, intersectOrRemove: boolean) => {
-		const cbs = callbacks.get(element);
-		if (cbs) {
-			for (const cb of cbs) {
-				cb(intersectOrRemove);
-			}
-			if (!intersectOrRemove) {
-				intersectionObserver.unobserve(element);
-				callbacks.delete(element);
-			}
-		}
-	};
-
-	mutationObserver.observe(document.body, {
-		childList: true,
-		subtree: true,
-	});
+	const root = document.body ?? document.documentElement;
+	if (root) {
+		mutationObserver.observe(root, {
+			childList: true,
+			subtree: true,
+		});
+	}
 
 	const listenIntersectionOrRemove = (
 		node: Node,
 		callback: (intersectOrRemove: boolean) => void,
 	) => {
-		const element = node instanceof Element ? node : node.parentElement;
+		if (disconnected) return;
+		const element = resolveElement(node);
 		if (!element) {
 			callback(false);
 			return;
 		}
 
-		const cur = callbacks.get(element);
-		if (cur) cur.push(callback);
-		else callbacks.set(element, [callback]);
+		addListener(intersectListeners, element, () => callback(true));
+		addListener(removeListeners, element, () => callback(false));
 		intersectionObserver.observe(element);
 	};
 
 	const listenRemove = (node: Node, callback: () => void) => {
-		const element = node instanceof Element ? node : node.parentElement;
+		if (disconnected) return;
+		const element = resolveElement(node);
 		if (!element) {
 			callback();
 			return;
 		}
 
-		const cur = callbacks.get(element);
-		if (cur) cur.push((r) => !r && callback());
-		else callbacks.set(element, [(r) => !r && callback()]);
+		addListener(removeListeners, element, callback);
 	};
 
 	const disconnect = () => {
+		if (disconnected) return;
+		disconnected = true;
 		intersectionObserver.disconnect();
 		mutationObserver.disconnect();
-		callbacks = new WeakMap();
+		intersectListeners = new WeakMap();
+		removeListeners = new WeakMap();
 	};
 
 	if (getOwner()) {

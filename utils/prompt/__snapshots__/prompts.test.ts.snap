@@ -20,10 +20,9 @@ exports[`rendered prompts translate minimal 1`] = `
 
 We had a picnic by the <target>bank</target> of the river.
 
-## OUTPUT
+## OUTPUT (in 日本語)
 
-岸
-
+[Translation of "bank" (riverbank) in 日本語]
 </example>
 
 <example>
@@ -63,10 +62,9 @@ exports[`rendered prompts translate full 1`] = `
 
 We had a picnic by the <target>bank</target> of the river.
 
-## OUTPUT
+## OUTPUT (in 日本語)
 
-岸
-
+[Translation of "bank" (riverbank) in 日本語]
 </example>
 
 <example>

@@ -1,6 +1,8 @@
 import { PROMPT_REVISION } from "./prompt/id";
 import type { TranslateContext } from "./types";
 
+export type CacheMode = "unary" | "stream";
+
 const encoder = new TextEncoder();
 export const computeCacheKey = async (
 	promptId: string,
@@ -9,11 +11,12 @@ export const computeCacheKey = async (
 	ctx: TranslateContext,
 	srcLang?: string,
 	dstLang?: string,
+	mode: CacheMode = "unary",
 ) => {
 	const D = "\u200C"; // Zero-width non-joiner to separate fields
-	// `PROMPT_REVISION` is part of the key so that editing prompt text in a
-	// release stops us serving output the old prompt produced.
-	let str = `r${PROMPT_REVISION}${D}${promptId}${D}${modelId}${D}${Array.isArray(text) ? text.join(D) : text}${D}`;
+	// `PROMPT_REVISION` and `mode` are part of the key so prompt updates or
+	// incompatible `unary` vs `stream` payload shapes never collide.
+	let str = `r${PROMPT_REVISION}:${mode}${D}${promptId}${D}${modelId}${D}${Array.isArray(text) ? text.join(D) : text}${D}`;
 	if (ctx.surr) {
 		if (ctx.surr.before) str += `${ctx.surr.before}${D}`;
 		if (ctx.surr.after) str += `${ctx.surr.after}${D}`;

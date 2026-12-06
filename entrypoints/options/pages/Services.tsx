@@ -42,11 +42,23 @@ export default (props: { navId: string }) => {
 	const [showBrowserTranslatorModal, setShowBrowserTranslatorModal] =
 		createSignal(false);
 
+	const cleanupWebsiteRuleModels = (draft: s.SettingsSchema) => {
+		for (const rule of draft.websiteRules) {
+			if (
+				rule.inTextTranslateModel &&
+				!draft.services[rule.inTextTranslateModel]
+			) {
+				rule.inTextTranslateModel = undefined;
+			}
+		}
+	};
+
 	const llmMgmt = useServiceManagement<LLMService>(
 		() => selectServicesByType(settings.services, "llm"),
 		(mutator) =>
 			updateSettings((draft) => {
 				mutator(draft.services);
+				cleanupWebsiteRuleModels(draft);
 			}),
 	);
 
@@ -55,6 +67,7 @@ export default (props: { navId: string }) => {
 		(mutator) =>
 			updateSettings((draft) => {
 				mutator(draft.services);
+				cleanupWebsiteRuleModels(draft);
 			}),
 	);
 
@@ -100,6 +113,7 @@ export default (props: { navId: string }) => {
 	const handleResetLlm = () => {
 		updateSettings((draft) => {
 			draft.services = replaceServicesOfType(draft.services, "llm", {});
+			cleanupWebsiteRuleModels(draft);
 		});
 	};
 
@@ -114,6 +128,7 @@ export default (props: { navId: string }) => {
 				"traditional",
 				defaults,
 			);
+			cleanupWebsiteRuleModels(draft);
 		});
 	};
 

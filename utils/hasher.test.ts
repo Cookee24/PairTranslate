@@ -117,20 +117,38 @@ describe("computeCacheKey", () => {
 		);
 	});
 
-	test("includes PROMPT_REVISION, so editing a prompt invalidates old entries", async () => {
+	test("includes PROMPT_REVISION and mode, so unary and stream never collide", async () => {
 		const D = "‌";
 		const digest = async (str: string) =>
 			Buffer.from(
 				await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)),
 			).toString("hex");
 
-		const actual = await hex("translate", "gpt", "hello", {});
-		// Same key material with the revision bumped must not collide.
-		expect(actual).toBe(
-			await digest(`r${PROMPT_REVISION}${D}translate${D}gpt${D}hello${D}`),
+		const unaryKey = await hex("translate", "gpt", "hello", {});
+		const streamKey = await hex(
+			"translate",
+			"gpt",
+			"hello",
+			{},
+			undefined,
+			undefined,
+			"stream",
 		);
-		expect(actual).not.toBe(
-			await digest(`r${PROMPT_REVISION + 1}${D}translate${D}gpt${D}hello${D}`),
+		expect(unaryKey).toBe(
+			await digest(
+				`r${PROMPT_REVISION}:unary${D}translate${D}gpt${D}hello${D}`,
+			),
+		);
+		expect(streamKey).toBe(
+			await digest(
+				`r${PROMPT_REVISION}:stream${D}translate${D}gpt${D}hello${D}`,
+			),
+		);
+		expect(unaryKey).not.toBe(streamKey);
+		expect(unaryKey).not.toBe(
+			await digest(
+				`r${PROMPT_REVISION + 1}:unary${D}translate${D}gpt${D}hello${D}`,
+			),
 		);
 	});
 });

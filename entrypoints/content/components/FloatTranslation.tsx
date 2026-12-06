@@ -28,6 +28,7 @@ import { SegmentedControl } from "~/components/SegmentedControl";
 import { createDictionary } from "~/hooks/dictionary";
 import { useSettings } from "~/hooks/settings";
 import { createTranslation } from "~/hooks/translation";
+import { useWebsiteRule } from "~/hooks/website-rule";
 import { copyToClipboard } from "~/utils/copy";
 import { t } from "~/utils/i18n";
 import { autoParseJson, jsonAutocomplete } from "~/utils/json-autocomplete";
@@ -77,6 +78,7 @@ const ExplainSection = (props: {
 
 const TranslateModeView = (props: { textContext: TextContext }) => {
 	const { settings } = useSettings();
+	const websiteRule = useWebsiteRule();
 	const [copied, setCopied] = createSignal(false);
 
 	const modelId = createMemo(
@@ -94,8 +96,8 @@ const TranslateModeView = (props: { textContext: TextContext }) => {
 		stream: true,
 		promptId: "translate",
 		modelId,
-		srcLang: () => settings.translate.sourceLang,
-		dstLang: () => settings.translate.targetLang,
+		srcLang: () => websiteRule.sourceLang ?? settings.translate.sourceLang,
+		dstLang: () => websiteRule.targetLang ?? settings.translate.targetLang,
 		ctx: () => ({
 			page: getPageContext(),
 			surr: props.textContext.surr,
@@ -182,6 +184,7 @@ const TranslateModeView = (props: { textContext: TextContext }) => {
 
 const ExplainModeView = (props: { textContext: TextContext }) => {
 	const { settings } = useSettings();
+	const websiteRule = useWebsiteRule();
 	const [copied, setCopied] = createSignal(false);
 
 	const modelId = createMemo(
@@ -206,8 +209,8 @@ const ExplainModeView = (props: { textContext: TextContext }) => {
 		stream: true,
 		promptId: "explain",
 		modelId,
-		srcLang: () => settings.translate.sourceLang,
-		dstLang: () => settings.translate.targetLang,
+		srcLang: () => websiteRule.sourceLang ?? settings.translate.sourceLang,
+		dstLang: () => websiteRule.targetLang ?? settings.translate.targetLang,
 		ctx: () => ({
 			page: getPageContext(),
 			surr: props.textContext.surr,

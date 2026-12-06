@@ -32,7 +32,6 @@ export default defineBackground(() => {
 			queueStatus: translateService.queueStatus,
 
 			matchParser: matchService.matchParser,
-			matchWebsiteRule: matchService.matchWebsiteRule,
 
 			lookup: dictionaryService.lookup,
 		};

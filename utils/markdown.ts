@@ -63,12 +63,16 @@ export const fixMarkdown = (text: string): string => {
 
 type ElementHandler = (
 	element: HTMLElement,
+	urls?: string[],
 ) => Generator<string, void, unknown>;
 
 /**
  * Main generator function to traverse the DOM node.
  */
-function* iterateMarkdown(node: Node): Generator<string, void, unknown> {
+function* iterateMarkdown(
+	node: Node,
+	urls?: string[],
+): Generator<string, void, unknown> {
 	// 1. Handle Text Nodes
 	if (node.nodeType === Node.TEXT_NODE) {
 		const text = node.nodeValue?.trim() || "";
@@ -83,9 +87,9 @@ function* iterateMarkdown(node: Node): Generator<string, void, unknown> {
 		const handler = tagHandlers[tagName];
 
 		if (handler) {
-			yield* handler(element);
+			yield* handler(element, urls);
 		} else {
-			yield* iterateChildren(element);
+			yield* iterateChildren(element, urls);
 		}
 	}
 }
@@ -95,9 +99,10 @@ function* iterateMarkdown(node: Node): Generator<string, void, unknown> {
  */
 function* iterateChildren(
 	element: HTMLElement,
+	urls?: string[],
 ): Generator<string, void, unknown> {
 	for (const child of element.childNodes) {
-		yield* iterateMarkdown(child);
+		yield* iterateMarkdown(child, urls);
 	}
 }
 
@@ -105,8 +110,8 @@ function* iterateChildren(
  * Consumes the generator output for an element and returns a trimmed string.
  * Used for inline elements where the result must be captured immediately (e.g., inside **bold**).
  */
-const consumeAndTrim = (element: HTMLElement): string => {
-	return Array.from(iterateChildren(element)).join("").trim();
+const consumeAndTrim = (element: HTMLElement, urls?: string[]): string => {
+	return Array.from(iterateChildren(element, urls)).join("").trim();
 };
 
 /**
@@ -116,6 +121,7 @@ const consumeAndTrim = (element: HTMLElement): string => {
 function* handleGenericBlock(
 	el: HTMLElement,
 	tagName: string,
+	urls?: string[],
 ): Generator<string> {
 	// Check if this block is actually a wrapper for Math (Katex/MathJax)
 	const mathContent = tryExtractMath(el, tagName);
@@ -125,7 +131,7 @@ function* handleGenericBlock(
 	}
 
 	// Standard block handling
-	const content = consumeAndTrim(el);
+	const content = consumeAndTrim(el, urls);
 	if (content) {
 		yield `${content}\n\n`;
 	}
@@ -137,47 +143,54 @@ function* handleGenericBlock(
 function* handleGenericInline(
 	el: HTMLElement,
 	tagName: string,
+	urls?: string[],
 ): Generator<string> {
 	const mathContent = tryExtractMath(el, tagName);
 	if (mathContent) {
 		yield mathContent;
 		return;
 	}
-	yield* iterateChildren(el);
+	yield* iterateChildren(el, urls);
 }
 
 const tagHandlers: Record<string, ElementHandler> = {
 	// --- Inline Styles ---
-	strong: function* (el) {
-		yield `**${consumeAndTrim(el)}**`;
+	strong: function* (el, urls) {
+		yield `**${consumeAndTrim(el, urls)}**`;
 	},
-	b: function* (el) {
-		yield `**${consumeAndTrim(el)}**`;
+	b: function* (el, urls) {
+		yield `**${consumeAndTrim(el, urls)}**`;
 	},
-	em: function* (el) {
-		yield `*${consumeAndTrim(el)}*`;
+	em: function* (el, urls) {
+		yield `*${consumeAndTrim(el, urls)}*`;
 	},
-	i: function* (el) {
-		yield `*${consumeAndTrim(el)}*`;
+	i: function* (el, urls) {
+		yield `*${consumeAndTrim(el, urls)}*`;
 	},
-	del: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+	del: function* (el, urls) {
+		yield `~~${consumeAndTrim(el, urls)}~~`;
 	},
-	s: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+	s: function* (el, urls) {
+		yield `~~${consumeAndTrim(el, urls)}~~`;
 	},
-	strike: function* (el) {
-		yield `~~${consumeAndTrim(el)}~~`;
+	strike: function* (el, urls) {
+		yield `~~${consumeAndTrim(el, urls)}~~`;
 	},
-	code: function* (el) {
-		yield `\`${consumeAndTrim(el)}\``;
+	code: function* (el, urls) {
+		yield `\`${consumeAndTrim(el, urls)}\``;
 	},
 
 	// --- Media & Links ---
-	a: function* (el) {
-		const href = el.getAttribute("href") || "#";
-		const text = consumeAndTrim(el);
-		yield `[${text}](${href})`;
+	a: function* (el, urls) {
+		const rawHref = el.getAttribute("href") || "#";
+		const text = consumeAndTrim(el, urls);
+		if (urls) {
+			const idx = urls.length;
+			urls.push(rawHref);
+			yield `[${text}](#pt-${idx})`;
+		} else {
+			yield `[${text}](${rawHref})`;
+		}
 	},
 	img: function* () {
 		// Explicitly ignore images based on requirement,
@@ -187,18 +200,18 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Block Elements ---
-	p: function* (el) {
+	p: function* (el, urls) {
 		// Paragraphs can also contain display math in some editors
-		yield* handleGenericBlock(el, "p");
+		yield* handleGenericBlock(el, "p", urls);
 	},
-	span: function* (el) {
-		yield* handleGenericInline(el, "span");
+	span: function* (el, urls) {
+		yield* handleGenericInline(el, "span", urls);
 	},
-	div: function* (el) {
-		yield* handleGenericBlock(el, "div");
+	div: function* (el, urls) {
+		yield* handleGenericBlock(el, "div", urls);
 	},
-	section: function* (el) {
-		yield* handleGenericBlock(el, "section");
+	section: function* (el, urls) {
+		yield* handleGenericBlock(el, "section", urls);
 	},
 
 	// --- Specific Math Tags ---
@@ -216,28 +229,28 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Headings ---
-	h1: function* (el) {
-		yield* handleHeading(el, 1);
+	h1: function* (el, urls) {
+		yield* handleHeading(el, 1, urls);
 	},
-	h2: function* (el) {
-		yield* handleHeading(el, 2);
+	h2: function* (el, urls) {
+		yield* handleHeading(el, 2, urls);
 	},
-	h3: function* (el) {
-		yield* handleHeading(el, 3);
+	h3: function* (el, urls) {
+		yield* handleHeading(el, 3, urls);
 	},
-	h4: function* (el) {
-		yield* handleHeading(el, 4);
+	h4: function* (el, urls) {
+		yield* handleHeading(el, 4, urls);
 	},
-	h5: function* (el) {
-		yield* handleHeading(el, 5);
+	h5: function* (el, urls) {
+		yield* handleHeading(el, 5, urls);
 	},
-	h6: function* (el) {
-		yield* handleHeading(el, 6);
+	h6: function* (el, urls) {
+		yield* handleHeading(el, 6, urls);
 	},
 
 	// --- Complex Blocks ---
-	blockquote: function* (el) {
-		const quote = consumeAndTrim(el);
+	blockquote: function* (el, urls) {
+		const quote = consumeAndTrim(el, urls);
 		if (quote) {
 			// Prepends '> ' to every new line
 			yield `> ${quote.replace(/\n/g, "\n> ")}\n\n`;
@@ -248,15 +261,15 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Lists ---
-	ul: function* (el) {
-		yield* handleList(el, false);
+	ul: function* (el, urls) {
+		yield* handleList(el, false, urls);
 	},
-	ol: function* (el) {
-		yield* handleList(el, true);
+	ol: function* (el, urls) {
+		yield* handleList(el, true, urls);
 	},
-	li: function* (el) {
+	li: function* (el, urls) {
 		// Fallback for standalone LI, though usually handled by UL/OL
-		yield `- ${consumeAndTrim(el)}\n`;
+		yield `- ${consumeAndTrim(el, urls)}\n`;
 	},
 
 	pre: function* (el) {
@@ -276,7 +289,7 @@ const tagHandlers: Record<string, ElementHandler> = {
 	},
 
 	// --- Tables  ---
-	table: function* (el) {
+	table: function* (el, urls) {
 		const table = el as HTMLTableElement;
 
 		const rows = table.rows;
@@ -286,7 +299,7 @@ const tagHandlers: Record<string, ElementHandler> = {
 		const headerCells = firstRow.cells;
 
 		const safeCell = (cell: Element) =>
-			consumeAndTrim(cell as HTMLElement).replace(/\|/g, "\\|");
+			consumeAndTrim(cell as HTMLElement, urls).replace(/\|/g, "\\|");
 
 		let headerRow = "| ";
 		let dividerRow = "| ";
@@ -329,17 +342,25 @@ const tagHandlers: Record<string, ElementHandler> = {
 	noscript: function* () {},
 };
 
-function* handleHeading(el: HTMLElement, level: number): Generator<string> {
-	yield `${"#".repeat(level)} ${consumeAndTrim(el)}\n\n`;
+function* handleHeading(
+	el: HTMLElement,
+	level: number,
+	urls?: string[],
+): Generator<string> {
+	yield `${"#".repeat(level)} ${consumeAndTrim(el, urls)}\n\n`;
 }
 
-function* handleList(el: HTMLElement, isOrdered: boolean): Generator<string> {
+function* handleList(
+	el: HTMLElement,
+	isOrdered: boolean,
+	urls?: string[],
+): Generator<string> {
 	let index = 1;
 	for (const child of el.children) {
 		// Only process actual LI elements
 		if (child.tagName.toLowerCase() !== "li") continue;
 
-		const liContent = consumeAndTrim(child as HTMLElement);
+		const liContent = consumeAndTrim(child as HTMLElement, urls);
 		const indentedContent = liContent.replace(/\n/g, "\n    ");
 		const prefix = isOrdered ? `${index}. ` : "- ";
 
@@ -481,14 +502,14 @@ const tryExtractMath = (
 	return null;
 };
 
-/**
- * Public Entry Point
- */
-export const getMarkdownFromSection = (section: DOMSection): string => {
+const extractSectionMarkdown = (
+	section: DOMSection,
+	urls?: string[],
+): string => {
 	const iter = iterateNodes(section[0], section[1]);
 	const parts: string[] = [];
 	for (const node of iter) {
-		const gen = iterateMarkdown(node);
+		const gen = iterateMarkdown(node, urls);
 		for (const part of gen) {
 			parts.push(part);
 		}
@@ -497,6 +518,140 @@ export const getMarkdownFromSection = (section: DOMSection): string => {
 	return parts.join("");
 };
 
+/**
+ * Public Entry Point
+ */
+export const getMarkdownFromSection = (section: DOMSection): string =>
+	extractSectionMarkdown(section);
+
+/**
+ * Extract Markdown from a DOM section while replacing each link's `href` with a
+ * `#pt-<index>` placeholder and collecting the original URLs in order.
+ */
+export const getMarkdownWithUrlsFromSection = (
+	section: DOMSection,
+): { text: string; urls: string[] } => {
+	const urls: string[] = [];
+	return { text: extractSectionMarkdown(section, urls), urls };
+};
+
 export const getMarkdownFromNode = (node: Node): string => {
 	return Array.from(iterateMarkdown(node)).join("");
+};
+
+const PLACEHOLDER_URL_RE = /^#pt-(\d+)$/;
+
+const encodeMarkdownUrl = (url: string): string =>
+	url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\s+/g, "%20");
+
+const findMatchingDelimiter = (
+	text: string,
+	openIdx: number,
+	isOpen: (ch: string) => boolean,
+	isClose: (ch: string) => boolean,
+): number => {
+	let depth = 0;
+	for (let i = openIdx; i < text.length; i++) {
+		const ch = text[i];
+		if (!ch) break;
+		if (ch === "\\") {
+			i++;
+			continue;
+		}
+		if (ch === "\n" && text[i + 1] === "\n") return -1;
+		if (isOpen(ch)) depth++;
+		else if (isClose(ch)) {
+			depth--;
+			if (depth === 0) return i;
+		}
+	}
+	return -1;
+};
+
+const isOpenBracket = (ch: string) => ch === "[" || ch === "【";
+const isCloseBracket = (ch: string) => ch === "]" || ch === "】" || ch === "］";
+const isOpenParen = (ch: string) => ch === "(" || ch === "（";
+const isCloseParen = (ch: string) => ch === ")" || ch === "）";
+
+/**
+ * Restore `#pt-<index>` link placeholders back to the collected source URLs,
+ * and strip any unmapped or hallucinated Markdown links to plain label text.
+ */
+export const restoreMarkdownUrls = (
+	text: string,
+	urls: readonly string[],
+): string => {
+	if (
+		!text ||
+		(!text.includes("](") &&
+			!text.includes("］（") &&
+			!text.includes("]（") &&
+			!text.includes("】（") &&
+			!text.includes("】("))
+	) {
+		return text;
+	}
+	let result = "";
+	let i = 0;
+	while (i < text.length) {
+		const ch = text[i];
+		if (!ch) break;
+		if (ch === "\\" && i + 1 < text.length) {
+			result += text.slice(i, i + 2);
+			i += 2;
+			continue;
+		}
+		if (ch === "`") {
+			let tickLen = 1;
+			while (text[i + tickLen] === "`") tickLen++;
+			const closeIdx = text.indexOf("`".repeat(tickLen), i + tickLen);
+			if (closeIdx !== -1) {
+				result += text.slice(i, closeIdx + tickLen);
+				i = closeIdx + tickLen;
+				continue;
+			}
+		}
+		const isImage = ch === "!" && isOpenBracket(text[i + 1] ?? "");
+		const openBracket = isImage ? i + 1 : i;
+		if (isOpenBracket(text[openBracket] ?? "")) {
+			const closeBracket = findMatchingDelimiter(
+				text,
+				openBracket,
+				isOpenBracket,
+				isCloseBracket,
+			);
+			if (closeBracket !== -1 && isOpenParen(text[closeBracket + 1] ?? "")) {
+				const closeParen = findMatchingDelimiter(
+					text,
+					closeBracket + 1,
+					isOpenParen,
+					isCloseParen,
+				);
+				if (closeParen !== -1) {
+					const label = text.slice(openBracket + 1, closeBracket);
+					const rawTarget = text
+						.slice(closeBracket + 2, closeParen)
+						.trim()
+						.replace(/^<|>$/g, "");
+					if (!isImage) {
+						const match = PLACEHOLDER_URL_RE.exec(rawTarget);
+						if (match?.[1]) {
+							const orig = urls[Number.parseInt(match[1], 10)];
+							if (orig !== undefined) {
+								result += `[${label}](${encodeMarkdownUrl(orig)})`;
+								i = closeParen + 1;
+								continue;
+							}
+						}
+					}
+					result += label;
+					i = closeParen + 1;
+					continue;
+				}
+			}
+		}
+		result += ch;
+		i++;
+	}
+	return result;
 };

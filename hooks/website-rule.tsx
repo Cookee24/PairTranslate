@@ -8,7 +8,7 @@ import {
 	useContext,
 } from "solid-js";
 import { useSettings } from "~/hooks/settings";
-import { matchWebsiteRule } from "~/utils/domain-matcher";
+import { createWebsiteRuleMatcher } from "~/utils/domain-matcher";
 import type { WebsiteRuleSettings } from "~/utils/settings/def";
 
 const EMPTY_RULE: WebsiteRuleSettings = {
@@ -24,9 +24,11 @@ export function WebsiteRuleProvider(props: {
 	const { settings } = useSettings();
 	const getDomain = props.domain ?? (() => window.location.hostname);
 
-	const matchedIndex = createMemo(() =>
-		matchWebsiteRule(settings.websiteRules, getDomain()),
+	const matchRule = createMemo(() =>
+		createWebsiteRuleMatcher(settings.websiteRules),
 	);
+
+	const matchedIndex = createMemo(() => matchRule()(getDomain()));
 
 	const websiteRule = createProjection<WebsiteRuleSettings>(
 		() => {

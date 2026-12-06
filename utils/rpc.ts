@@ -1,28 +1,36 @@
-/** biome-ignore-all lint/suspicious/noExplicitAny: any type can be returned */
-
 import type { DictionaryResponse } from "./dictionary";
-import type { PromptId } from "./prompt/id";
+import type { PromptId, PromptOutput } from "./prompt/id";
 import type { RpcService } from "./rpc/factory";
 import type { TranslateContext, TranslateQueueStatus } from "./types";
+
+export interface TranslateUnaryResult<Id extends PromptId = PromptId> {
+	output: PromptOutput<Id>;
+	reasoning?: string;
+}
+
+export interface TranslateStreamChunk {
+	content?: string;
+	reasoning?: string;
+}
 
 export interface TranslateService extends RpcService {
 	unary(
 		ctx: TranslateContext,
 		options: TranslateOptions,
-		text?: string | string[],
-	): Promise<any>;
+		text: string | string[],
+	): Promise<TranslateUnaryResult>;
 	stream(
 		ctx: TranslateContext,
 		options: TranslateOptions,
-		text?: string | string[],
-	): AsyncGenerator<any, void, unknown>;
+		text: string,
+	): AsyncGenerator<TranslateStreamChunk, void, unknown>;
 	queueStatus(modelId: string): AsyncGenerator<TranslateQueueStatus>;
 	clearCache(): Promise<void>;
 }
 
-export interface TranslateOptions {
+export interface TranslateOptions<Id extends PromptId = PromptId> {
 	modelId: string;
-	promptId: PromptId;
+	promptId: Id;
 	cleanCache?: boolean;
 	thinCache?: boolean;
 	srcLang: string;
@@ -31,7 +39,6 @@ export interface TranslateOptions {
 
 export interface MatchService extends RpcService {
 	matchParser(domain: string): Promise<number | null>;
-	matchWebsiteRule(domain: string): Promise<number | null>;
 }
 
 export interface DictionaryService extends RpcService {

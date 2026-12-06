@@ -120,6 +120,27 @@ describe("hooks/website-rule", () => {
 		expect(ruleStore.floatingBallEnabled).toBeUndefined();
 		expect(ruleStore.translateMode).toBeUndefined();
 
+		// More specific rule added later beats earlier wildcard rule
+		setDomain("gist.example.com");
+		flush();
+		expect(ruleStore.enableTranslation).toBe(true);
+		expect(ruleStore.selectionPopupEnabled).toBeUndefined();
+
+		settingsCtx.updateSettings((draft) => {
+			draft.websiteRules.push({
+				urlPatterns: ["gist.example.com"],
+				enableTranslation: false,
+				selectionPopupEnabled: false,
+				selectionTranslateEnabled: false,
+				inputTranslateEnabled: false,
+			});
+		});
+		flush();
+		expect(ruleStore.enableTranslation).toBe(false);
+		expect(ruleStore.selectionPopupEnabled).toBe(false);
+		expect(ruleStore.selectionTranslateEnabled).toBe(false);
+		expect(ruleStore.inputTranslateEnabled).toBe(false);
+
 		dispose();
 	});
 });

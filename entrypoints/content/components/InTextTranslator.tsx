@@ -11,10 +11,14 @@ export interface InTextTranslatorProps {
 	enabled?: boolean;
 }
 
+// Expand intersection bounds (top 25%, bottom 50%) to pre-translate sections before they enter the viewport.
+const PRELOAD_ROOT_MARGIN = "25% 0px 50% 0px";
+
 export default (props: InTextTranslatorProps) => {
 	const { settings } = useSettings();
 	const websiteRule = useWebsiteRule();
 	const [sections, setSections] = createSignal<DOMSection[]>([]);
+	const sectionSet = new Set<DOMSection>();
 
 	const isEnabled = createMemo(() => props.enabled ?? true);
 	usePageStyles(isEnabled);
@@ -25,25 +29,35 @@ export default (props: InTextTranslatorProps) => {
 		() => websiteRule.translateFullPage ?? settings.translate.translateFullPage,
 	);
 
+	const handleClear = () => {
+		sectionSet.clear();
+		setSections([]);
+	};
+
 	const handleRemove = (section: DOMSection) => {
+		if (!sectionSet.delete(section)) return;
 		setSections((prev) => prev.filter((item) => item !== section));
 	};
 
 	const handleAdd = (section: DOMSection) => {
-		setSections((prev) => (prev.includes(section) ? prev : [...prev, section]));
+		if (sectionSet.has(section)) return;
+		sectionSet.add(section);
+		setSections((prev) => [...prev, section]);
 	};
 
 	createEffect(
 		() => [isEnabled(), filterInteractive(), translateFullPage()] as const,
 		([enabled, shouldFilter, fullPage]) => {
 			if (!enabled) {
-				setSections([]);
+				handleClear();
 				return;
 			}
 
 			const abortController = new AbortController();
 			const [listenIntersectionOrRemove, listenRemove, disconnect] =
-				createNodeObserver();
+				createNodeObserver(
+					fullPage ? undefined : { rootMargin: PRELOAD_ROOT_MARGIN },
+				);
 
 			void (async () => {
 				try {
@@ -78,7 +92,7 @@ export default (props: InTextTranslatorProps) => {
 			return () => {
 				abortController.abort();
 				disconnect();
-				setSections([]);
+				handleClear();
 			};
 		},
 	);

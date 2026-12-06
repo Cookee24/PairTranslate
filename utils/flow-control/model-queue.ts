@@ -24,6 +24,8 @@ type PendingTask =
 	| {
 			kind: "unary";
 			estimatedTokens: number;
+			signal?: AbortSignal;
+			cleanupAbort?: () => void;
 			run: UnaryRunner<unknown>;
 			resolve: (value: unknown) => void;
 			reject: (reason: unknown) => void;
@@ -31,6 +33,8 @@ type PendingTask =
 	| {
 			kind: "stream";
 			estimatedTokens: number;
+			signal?: AbortSignal;
+			cleanupAbort?: () => void;
 			run: StreamRunner;
 			onReady: (iterator: AsyncGenerator<StreamChunk>) => void;
 			reject: (reason: unknown) => void;
@@ -39,12 +43,19 @@ type PendingTask =
 export type ModelQueue = {
 	updateLimits(next: QueueLimits): void;
 	status(): TranslateQueueStatus;
-	enqueueUnary<T>(runner: UnaryRunner<T>, estimatedTokens: number): Promise<T>;
+	enqueueUnary<T>(
+		runner: UnaryRunner<T>,
+		estimatedTokens: number,
+		signal?: AbortSignal,
+	): Promise<T>;
 	enqueueStream(
 		runner: StreamRunner,
 		estimatedTokens: number,
+		signal?: AbortSignal,
 	): Promise<AsyncGenerator<StreamChunk>>;
 };
+
+const createAbortError = () => new DOMException("Aborted", "AbortError");
 
 export const createModelQueue = (
 	modelId: string,
@@ -93,15 +104,24 @@ export const createModelQueue = (
 
 	const process = () => {
 		while (pending.length > 0) {
+			const head = pending[0];
+			if (!head) return;
+			if (head.signal?.aborted) {
+				pending.shift();
+				head.cleanupAbort?.();
+				head.reject(createAbortError());
+				emit();
+				continue;
+			}
 			if (running >= currentLimits.requestConcurrency) return;
-			const task = pending[0];
-			if (!task) return;
-			if (!bucket.consume(task.estimatedTokens)) {
-				waitForTokens(task.estimatedTokens);
+			if (!bucket.consume(head.estimatedTokens)) {
+				waitForTokens(head.estimatedTokens);
 				return;
 			}
 
 			pending.shift();
+			head.cleanupAbort?.();
+			const task = head;
 			running += 1;
 			emit();
 
@@ -147,6 +167,36 @@ export const createModelQueue = (
 		}
 	};
 
+	const enqueueTask = <T extends PendingTask, R>(
+		signal: AbortSignal | undefined,
+		buildTask: (
+			resolve: (value: R) => void,
+			reject: (reason: unknown) => void,
+		) => T,
+	): Promise<R> => {
+		if (signal?.aborted) {
+			return Promise.reject(createAbortError());
+		}
+		return new Promise<R>((resolve, reject) => {
+			const task = buildTask(resolve, reject);
+			if (signal) {
+				const onAbort = () => {
+					const idx = pending.indexOf(task);
+					if (idx !== -1) {
+						pending.splice(idx, 1);
+						emit();
+						reject(createAbortError());
+					}
+				};
+				signal.addEventListener("abort", onAbort, { once: true });
+				task.cleanupAbort = () => signal.removeEventListener("abort", onAbort);
+			}
+			pending.push(task);
+			emit();
+			process();
+		});
+	};
+
 	return {
 		updateLimits(next) {
 			currentLimits = next;
@@ -155,31 +205,25 @@ export const createModelQueue = (
 			process();
 		},
 		status,
-		enqueueUnary(runner, estimatedTokens) {
-			return new Promise((resolve, reject) => {
-				pending.push({
-					kind: "unary",
-					estimatedTokens,
-					run: runner as UnaryRunner<unknown>,
-					resolve: resolve as (value: unknown) => void,
-					reject: reject as (reason: unknown) => void,
-				});
-				emit();
-				process();
-			});
+		enqueueUnary(runner, estimatedTokens, signal) {
+			return enqueueTask(signal, (resolve, reject) => ({
+				kind: "unary",
+				estimatedTokens,
+				signal,
+				run: runner as UnaryRunner<unknown>,
+				resolve: resolve as (value: unknown) => void,
+				reject,
+			}));
 		},
-		enqueueStream(runner, estimatedTokens) {
-			return new Promise((resolve, reject) => {
-				pending.push({
-					kind: "stream",
-					estimatedTokens,
-					run: runner,
-					onReady: resolve,
-					reject: reject as (reason: unknown) => void,
-				});
-				emit();
-				process();
-			});
+		enqueueStream(runner, estimatedTokens, signal) {
+			return enqueueTask(signal, (resolve, reject) => ({
+				kind: "stream",
+				estimatedTokens,
+				signal,
+				run: runner,
+				onReady: resolve,
+				reject,
+			}));
 		},
 	};
 };

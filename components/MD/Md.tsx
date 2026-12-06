@@ -108,13 +108,7 @@ const RenderMdNode = (props: { node: RootContent; elements: MdElementMap }) => {
 				)}
 			</Match>
 			<Match when={props.node.type === "image" ? props.node : undefined}>
-				{(n) => (
-					<props.elements.img
-						src={n().url}
-						alt={n().alt ?? ""}
-						title={n().title ?? undefined}
-					/>
-				)}
+				{(n) => <>{n().alt ?? ""}</>}
 			</Match>
 			<Match when={props.node.type === "table" ? props.node : undefined}>
 				{(n) => (

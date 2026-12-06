@@ -145,7 +145,7 @@ export const TranslationStyle = () => {
 	style.setAttribute(DATA_STYLE, "");
 
 	const css = createTranslationStyle(
-		() => websiteRule.translationStyle || settings.general.translationStyle,
+		() => websiteRule.translationStyle ?? settings.general.translationStyle,
 	);
 
 	createEffect(css, (cssText) => {

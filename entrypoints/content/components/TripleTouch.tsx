@@ -1,5 +1,6 @@
 import { createEffect } from "solid-js";
 import { useSettings } from "~/hooks/settings";
+import { useWebsiteRule } from "~/hooks/website-rule";
 import type { DOMSection } from "~/utils/parser/types";
 import {
 	type SelectionPoint,
@@ -31,9 +32,12 @@ const findSectionsAtPoint = async (
 
 export default (props: TripleTouchProps) => {
 	const { settings } = useSettings();
+	const websiteRule = useWebsiteRule();
 
 	createEffect(
-		() => settings.interactions.selectionTranslateEnabled,
+		() =>
+			websiteRule.selectionTranslateEnabled ??
+			settings.interactions.selectionTranslateEnabled,
 		(enabled) => {
 			if (!enabled) return;
 

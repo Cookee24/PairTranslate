@@ -1,15 +1,16 @@
 import { definePrompt } from "../dsl";
-import { bullets, join, section, when } from "../text";
+import { bullets, join, section, untrusted, when } from "../text";
 
 /** Translate a dictionary definition, keeping synonyms and examples readable. */
 export const dictionaryTranslatePrompt = definePrompt<"dictionaryTranslate">({
 	id: "dictionaryTranslate",
 	input: "string",
-	system: (ctx) =>
-		join(
+	system: (ctx) => {
+		const word = ctx.word ? untrusted(ctx.word) : "";
+		return join(
 			when(
-				ctx.word,
-				`You will be given the dictionary definition for "${ctx.word}".`,
+				word,
+				`You will be given the dictionary definition for "${word}".`,
 			) || "You will be given a dictionary definition for a word or phrase.",
 			section(
 				"task",
@@ -22,7 +23,8 @@ export const dictionaryTranslatePrompt = definePrompt<"dictionaryTranslate">({
 					`For examples, first output the original example in backticks, followed by its translation in ${ctx.lang.dst}.`,
 				),
 			),
-		),
+		);
+	},
 	user: (ctx) => ctx.text,
 	parse: (raw) => raw,
 });
